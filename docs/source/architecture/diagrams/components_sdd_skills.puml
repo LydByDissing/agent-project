@@ -11,12 +11,14 @@ Container_Boundary(skills, "SDD Skills") {
     Component(conductor, "Conductor", "conductor/SKILL.md", "Wave-based worker spawner.\nOrders workers by dependency graph.\nCollects synthesis block. Detects resets.")
     Component(implement, "Implement", "implement/SKILL.md", "Coder, tester, reviewer workers.\nWrite code + tests. Must pass tests.\nSurface new requirements as [new-req].")
     Component(sec_review, "Security Review", "security-review/SKILL.md", "STRIDE threat model at design time.\nOWASP code review after arch-review.\nOperator gate per finding. Opus.")
+    Component(wow, "Ways of Working", "ways-of-working/SKILL.md", "User-invoked. start → brief,\nwork in zones, review handover,\nlearn rules. Plain Markdown.")
     Component(arch_review, "Arch-Review", "arch-review/SKILL.md", "REQ coverage check. C4 boundary\nvalidation. ADR compliance. Test\nquality sensors. Approval gate.")
 }
 
 ContainerDb(beads_db, "Beads DB", "SQLite/Dolt", "")
 Container(docs_site, "Sphinx Docs", "RST + HTML", "")
 System_Ext(github, "GitHub", "")
+ContainerDb(project_wow, "Project ways-of-working", "Markdown in docs/ways-of-working/", "")
 System_Ext(claude, "Claude API", "")
 
 Rel(orch, gh_bridge, "fetch issue context\npost progress updates", "on phase transitions")
@@ -36,6 +38,8 @@ Rel(conductor, beads_db, "read/close task issues", "bd CLI")
 Rel(implement, beads_db, "update result on task issue", "bd CLI")
 Rel(arch_review, docs_site, "read C4 + REQ docs", "file I/O")
 Rel(arch_review, beads_db, "read closed tasks\nfor coverage check", "bd CLI")
+Rel(orch, project_wow, "guardrails check at Setup;\nlog decisions; propose rules", "file I/O")
+Rel(wow, project_wow, "brief, decision log,\napproved rules", "file I/O")
 Rel(gh_bridge, github, "gh issue view / comment /\nclose / project move", "gh CLI")
 
 SHOW_LEGEND()
