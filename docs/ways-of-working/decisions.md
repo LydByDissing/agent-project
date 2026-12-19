@@ -78,7 +78,7 @@ Append-only. Only the Reviewed: and Status: fields of an entry change.
 - Confidence: high
 - To undo: n/a (no change made)
 - Zone: stop
-- Status: open
+- Status: closed
 - Rule used: none
-- Reviewed: pending
+- Reviewed: agreed ("Separate fix first (Recommended)")
 - Brief: llm-dsl-cwpg1
