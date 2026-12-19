@@ -9,7 +9,6 @@ import http.client
 import json
 import os
 import re
-import secrets
 import subprocess
 import sys
 import time
@@ -149,6 +148,12 @@ def redact(s: str) -> str:
 
 def is_flagged(texts: list, tok: str) -> bool:
     return any(FLAG.search(t) or tok in t for t in texts)
+
+
+def delim(args: tuple) -> str:
+    e, brief, zones, rule = args
+    blob = "\x00".join([e["text"], zones, rule] + [f"{k}\x00{v}" for k, v in sorted(brief.items())])
+    return sha(blob.encode())[:16]
 
 
 def build_state(tok: str, parts: list) -> str:
@@ -410,9 +415,9 @@ def locked(root: Path, now: float, mode: str, env=None) -> tuple:
                 continue
             if n >= MAX_RUN:
                 break
-            tok = secrets.token_hex(8)
             f = e["fields"]
             args = (e, brief_parts(root, f.get("Brief", "")), zones, rule_text(rules, f.get("Rule used", "")))
+            tok = delim(args)
             res, cut = make_state(*args, cfg["max_input_chars"], tok, ZONES)
             if res is None:
                 skip(e, "too_large")
@@ -441,6 +446,8 @@ def locked(root: Path, now: float, mode: str, env=None) -> tuple:
                 cut = cut + ["retry_ctx"]
                 resp = cl.ask(state)
             ms = int((time.monotonic() - t0) * 1000)
+            if dev is None:
+                dev = cl.device()
             line = score_line(e, resp, dev, cfg, state, cut, is_flagged(texts, tok), ms, iso, prev)
             prev = sha(append_line(wow / "scores.jsonl", line, partial))
             partial = False

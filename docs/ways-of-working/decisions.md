@@ -118,3 +118,27 @@ Append-only. Only the Reviewed: and Status: fields of an entry change.
 - Rule used: none
 - Reviewed: pending
 - Brief: llm-dsl-cwpg1
+
+### 2026-12-19 Payload delimiter derived from the payload
+- ID: 2026-12-19-11
+- Chose: delimiter = first 16 hex chars of sha256 over the entry, zones, rule and brief parts
+- Instead of: a random token per call (THREAT-069 mitigation as first built)
+- Why: random delimiters made repeated runs give different answers (brief requires identical answers); an entry cannot contain a hash of its own text, so breakout stays infeasible
+- Confidence: high
+- To undo: restore secrets.token_hex(8) in wow_decider.locked
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-19 Device re-read after the first answer
+- ID: 2026-12-19-12
+- Chose: when /api/settings/systemone reports no loaded_device before the first ask (model still loading), read it again after the answer
+- Instead of: recording device None, which would start a separate comparison series
+- Why: the dry run recorded device None for 8 of 10 kev-4b scores
+- Confidence: high
+- To undo: remove two lines in wow_decider.locked
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
