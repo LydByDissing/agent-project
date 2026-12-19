@@ -12,6 +12,7 @@ Container_Boundary(skills, "SDD Skills") {
     Component(implement, "Implement", "implement/SKILL.md", "Coder, tester, reviewer workers.\nWrite code + tests. Must pass tests.\nSurface new requirements as [new-req].")
     Component(sec_review, "Security Review", "security-review/SKILL.md", "STRIDE threat model at design time.\nOWASP code review after arch-review.\nOperator gate per finding. Opus.")
     Component(wow, "Ways of Working", "ways-of-working/SKILL.md", "User-invoked. start → brief,\nwork in zones, review handover,\nlearn rules. Plain Markdown.")
+    Component(scorer, "Decision Scorer", "scripts/wow_decider.py", "Async hook scores decisions.md\nentries with a local model.\nRecord only; evaluate rankings.")
     Component(arch_review, "Arch-Review", "arch-review/SKILL.md", "REQ coverage check. C4 boundary\nvalidation. ADR compliance. Test\nquality sensors. Approval gate.")
 }
 
@@ -40,6 +41,7 @@ Rel(arch_review, docs_site, "read C4 + REQ docs", "file I/O")
 Rel(arch_review, beads_db, "read closed tasks\nfor coverage check", "bd CLI")
 Rel(orch, project_wow, "guardrails check at Setup;\nlog decisions; propose rules", "file I/O")
 Rel(wow, project_wow, "brief, decision log,\napproved rules", "file I/O")
+Rel(scorer, project_wow, "reads entries; appends\nscores.jsonl (git-ignored)", "file I/O")
 Rel(gh_bridge, github, "gh issue view / comment /\nclose / project move", "gh CLI")
 
 SHOW_LEGEND()

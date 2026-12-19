@@ -45,3 +45,40 @@ Append-only. Only the Reviewed: and Status: fields of an entry change.
 - Rule used: Bump the plugin version with every behaviour change
 - Reviewed: pending
 - Brief: fix/reviews-protected-escape (operator: "Separate fix first")
+
+### 2026-12-19 Decision model backend wiring
+- ID: 2026-12-19-04
+- Chose: Unsloth Studio SystemOne over loopback HTTP with a token from WOW_DECIDER_TOKEN or a git-ignored .env; config in docs/ways-of-working/decider.json (ADR-006)
+- Instead of: an mcp_tool hook through Claude Code's MCP connection
+- Why: mcp_tool hooks only template arguments from the hook input and are not documented as async, so they cannot build the payload in the background; operator offered the .env fallback
+- Confidence: high
+- To undo: replace ADR-006 and the client in scripts/wow_decider.py
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-19 Hook also matches Bash
+- ID: 2026-12-19-05
+- Chose: PostToolUse matcher Edit|Write|Bash; the script acts only when decisions.md's hash changed
+- Instead of: Edit|Write only
+- Why: entries are often appended with Bash (cat >>), which Edit|Write does not see
+- Confidence: medium
+- To undo: narrow the matcher in hooks/hooks.json
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-19 reviews.rst post record breaks the docs build
+- ID: 2026-12-19-06
+- Chose: queued for the operator; no edit to docs/source/security/reviews.rst or the gate script
+- Instead of: escaping the stars in the committed record (changes what the gate parses; append-only) or relaxing conf.py
+- Why: protected set (rules.md Zones: Stop); the security-review skill prescribes `docs/source/security/**=accepted`, which RST reads as unterminated bold, and conf.py makes warnings under security/** fatal
+- Confidence: high
+- To undo: n/a (no change made)
+- Zone: stop
+- Status: open
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
