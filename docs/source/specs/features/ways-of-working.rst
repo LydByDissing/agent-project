@@ -157,7 +157,11 @@ Requirements
        each Done-when item. Second, the open questions, each with options and
        a recommendation. Third, the decisions made for the operator, least
        certain first. Fourth, what is not done and why. The handover is 600
-       words or fewer and is appended to the brief.
+       words or fewer and is appended to the brief. Before committing,
+       ``review`` scans the brief and ``decisions.md`` for secret values and
+       replaces any it finds with their location. The ``/sdd`` redact-check
+       before each gate commit includes ``docs/ways-of-working/**``
+       (THREAT-SDD-SKILLS-050).
    :non_goal: Does not build a dashboard or any other interface.
    :c4_component: ways_of_working_skill
    :c4_container: sdd_skills
@@ -204,8 +208,10 @@ Requirements
        ``rules.md`` under ``Enforcement``. The proposal only adds ``deny`` or
        ``ask`` rules and only tightens the sandbox. It never adds ``allow``
        rules and never loosens a setting. It always includes ``deny`` rules
-       for editing ``.claude/settings*.json`` and
-       ``docs/ways-of-working/rules.md``, and it lists the self-protection of
+       for editing ``.claude/settings*.json``, and an ``ask`` rule for
+       editing ``docs/ways-of-working/rules.md``, so every write by
+       ``guardrails`` or ``learn`` prompts the operator, and writing that
+       file through Bash is itself a Stop action (THREAT-SDD-SKILLS-047). It lists the self-protection of
        settings among the items that rest on instructions alone
        (THREAT-SDD-SKILLS-040).
    :non_goal: Does not claim that permission rules are a full guarantee.
@@ -247,8 +253,9 @@ Requirements
        undo. The operator usually starts with ``/sdd``, so the check has to
        sit there, not only in the ways-of-working skill.
    :acceptance: Given a project whose ``docs/ways-of-working/rules.md`` is
-       missing, or has no ``Status: approved`` line, or lacks a ``Zones`` or
-       ``Enforcement`` section, both ``/sdd`` (in Setup, before the docs
+       missing, lacks a ``Zones`` or ``Enforcement`` section, or has no
+       ``Approved:`` line whose hash matches the file and that quotes the
+       operator's answer (REQ-WAYS-OF-WORKING-012), both ``/sdd`` (in Setup, before the docs
        phase) and ``ways-of-working start`` or ``work`` first run the
        ``guardrails`` mode. That mode drafts at most ten rules from the
        code, linter config, CLAUDE.md and git history, each marked
@@ -263,7 +270,9 @@ Requirements
 
    The system shall refuse to begin feature work, through ``/sdd`` or
    through ``ways-of-working``, until the project's guardrails file exists,
-   has Zones and Enforcement sections, and is marked approved. If any of
+   has Zones and Enforcement sections, and carries a valid approval as
+   defined in REQ-WAYS-OF-WORKING-012. A plain status line is never enough
+   (THREAT-SDD-SKILLS-045). If any of
    these is missing, it shall run the ``guardrails`` mode first.
 
 .. req:: /sdd follows the zones and the decision log
@@ -288,7 +297,12 @@ Requirements
        the conductor builds carries the project's Stop list as a hard rule:
        do not act, report it as ``[stop]`` in the result. Before accepting a
        worker's result, the conductor checks the worker's changed paths
-       against the Stop-zone paths in ``rules.md``. A match is rejected and
+       against the Stop-zone paths in ``rules.md`` and against a built-in
+       set that is always checked: dependency manifests and lockfiles,
+       ``.claude/settings*.json``, ``.claude-plugin/**`` and
+       ``docs/ways-of-working/**``. Stop items that have no path (auth logic,
+       secrets in code) rely on the worker's ``[stop]`` report
+       (THREAT-SDD-SKILLS-048). A match is rejected and
        queued as a Stop need (THREAT-SDD-SKILLS-035, 041).
    :non_goal: Does not remove or relax any existing ``/sdd`` gate or
        security gate.
@@ -335,8 +349,14 @@ Requirements
        line: ``Approved: <date> by operator, sha256=<hash>,
        answer="<verbatim>"``. For ``rules.md`` the hash covers the file
        without its ``Approved:`` lines. For a brief it covers everything
-       above ``## Open questions``, which together with ``## Handover`` is
-       append-only and outside the hash. The guardrails check and ``work``
+       above ``## Open questions``, without its ``Approved:`` lines. The
+       ``Budget:`` line sits in that hashed part; ``## Open questions`` and
+       ``## Handover`` are append-only and outside the hash. ``SKILL.md``
+       gives the exact one-liner,
+       ``sed '/^## Open questions/,$d' <file> | grep -v '^Approved:' | sha256sum``
+       for a brief and ``grep -v '^Approved:' <file> | sha256sum`` for
+       ``rules.md``, and a doc-contract test checks it
+       (THREAT-SDD-SKILLS-049). The guardrails check and ``work``
        recompute the hash with the shell one-liner given in ``SKILL.md``. On a
        mismatch they treat the file as unapproved and show the change at the
        next gate. ``docs/ways-of-working/rules.md`` is added to the
@@ -384,7 +404,11 @@ Requirements
        ``git diff <brief start>..HEAD -- docs/ways-of-working/decisions.md``
        and reports any removed or changed line other than a ``Reviewed:`` or
        ``Status:`` field as a log integrity failure, at the top of the
-       handover. It also lists changed dependency, lockfile and settings
+       handover. A change to the ``Reviewed:`` or ``Status:`` field of a
+       ``Zone: stop`` entry is never exempt. It is listed at the next gate
+       for the operator to confirm, and until then the entry counts as open
+       and no exception applies. ``/sdd`` runs the same check at each of its
+       gates (THREAT-SDD-SKILLS-046). It also lists changed dependency, lockfile and settings
        files that no decision entry names. In agent-project, a pytest test
        checks the same rule over the git history of
        ``docs/ways-of-working/decisions.md``.
