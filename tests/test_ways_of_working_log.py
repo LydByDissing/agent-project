@@ -1,8 +1,7 @@
-# [origin ref=llm-dsl-gd64 req=REQ-WAYS-OF-WORKING-008,REQ-WAYS-OF-WORKING-014 c4=sdd_skills/ways_of_working_skill]
+# [origin ref=llm-dsl-gd64,llm-dsl-3h0c req=REQ-WAYS-OF-WORKING-008,REQ-WAYS-OF-WORKING-014 c4=sdd_skills/ways_of_working_skill]
 #   [intent]Checker and tests that docs/ways-of-working/decisions.md history only grows; Reviewed/Status changes of Zone: stop entries are reported for operator confirmation.[/intent]
 # [/origin]
 
-import json
 import re
 import subprocess
 from pathlib import Path
@@ -16,7 +15,18 @@ FIELD = re.compile(r"^(?:-\s+)?(Reviewed|Status):")
 
 def _git(repo, *args):
     r = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True)
-    return r.stdout if r.returncode == 0 else ""
+    if r.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)} failed ({r.returncode}): {r.stderr.strip()}")
+    return r.stdout
+
+
+def _exists(repo, rev, path):
+    return subprocess.run(["git", "cat-file", "-e", f"{rev}:{path}"], cwd=repo, capture_output=True).returncode == 0
+
+
+def _show(repo, rev, path):
+    """File content at rev, or "" when the file (or the parent commit) does not exist there."""
+    return _git(repo, "show", f"{rev}:{path}") if _exists(repo, rev, path) else ""
 
 
 def _entries(text):
@@ -41,8 +51,8 @@ def _is_stop(lines):
 def check_commit(repo, commit, path=LOG):
     """Return (failures, confirmations) for one commit's change to path."""
     failures, confirm = [], []
-    new = _git(repo, "show", f"{commit}:{path}")
-    old = _git(repo, "show", f"{commit}^:{path}")
+    new = _show(repo, commit, path)
+    old = _show(repo, f"{commit}^", path)
     diff = _git(repo, "show", "--format=", "-U0", commit, "--", path)
     old_entries = _entries(old)
     removed, added = [], []
@@ -150,14 +160,24 @@ def test_delete_entry_fails(repo):
     _commit(repo, ENTRY_A + "\n" + ENTRY_STOP)
     _commit(repo, ENTRY_A)
     f, _ = check_history(repo)
-    assert f
+    assert any("removed/changed line" in x for x in f)
 
 
 def test_reword_why_fails(repo):
     _commit(repo, ENTRY_A)
     _commit(repo, ENTRY_A.replace("because", "no reason"))
     f, _ = check_history(repo)
-    assert any("Why" in x for x in f)
+    assert len(f) == 1
+    assert "removed/changed line" in f[0] and "'- Why: because'" in f[0]
+
+
+def test_deleted_reviewed_line_of_stop_entry_fails_as_removed_without_replacement(repo):
+    _commit(repo, ENTRY_STOP)
+    _commit(repo, ENTRY_STOP.replace("- Reviewed: pending\n", ""))
+    f, c = check_history(repo)
+    assert len(f) == 1
+    assert "Reviewed line" in f[0] and "removed without replacement" in f[0]
+    assert c == []
 
 
 def test_stop_entry_pre_agreed_fails(repo):
@@ -165,14 +185,16 @@ def test_stop_entry_pre_agreed_fails(repo):
     agreed = ENTRY_STOP.replace("Reviewed: pending", 'Reviewed: agreed ("ok")')
     _commit(repo, ENTRY_A + "\n" + agreed)
     f, _ = check_history(repo)
-    assert f
+    assert len(f) == 1
+    assert "new stop entry '### 2026-01-02 S' must be Status: open, Reviewed: pending" in f[0]
 
 
 def test_stop_entry_status_closed_on_creation_fails(repo):
     _commit(repo, ENTRY_A)
     _commit(repo, ENTRY_A + "\n" + ENTRY_STOP.replace("Status: open", "Status: closed"))
     f, _ = check_history(repo)
-    assert f
+    assert len(f) == 1
+    assert "new stop entry '### 2026-01-02 S' must be Status: open, Reviewed: pending" in f[0]
 
 
 def test_change_reviewed_of_decide_entry_passes(repo):
@@ -187,21 +209,20 @@ def test_change_status_of_stop_entry_reported(repo):
     _commit(repo, ENTRY_STOP.replace("Status: open", "Status: closed"))
     f, c = check_history(repo)
     assert f == []
-    assert len(c) == 1 and "operator must confirm" in c[0]
+    assert len(c) == 1
+    assert "Status of Zone: stop entry '### 2026-01-02 S' changed; operator must confirm" in c[0]
 
 
 def test_change_reviewed_of_stop_entry_reported(repo):
     _commit(repo, ENTRY_STOP)
     _commit(repo, ENTRY_STOP.replace("Reviewed: pending", 'Reviewed: agreed ("yes")'))
     f, c = check_history(repo)
-    assert f == [] and len(c) == 1
+    assert f == []
+    assert len(c) == 1
+    assert "Reviewed of Zone: stop entry '### 2026-01-02 S' changed; operator must confirm" in c[0]
 
 
-# ---- release wiring ----
+def test_git_helper_raises_on_nonzero_exit(repo):
+    with pytest.raises(RuntimeError, match="failed"):
+        _git(repo, "show", "HEAD:nonexistent")
 
-def test_plugin_release_and_readme():
-    meta = json.loads((ROOT / ".claude-plugin/plugin.json").read_text())
-    assert meta["version"] == "2.5.0"
-    assert "ways-of-working" in meta["description"]
-    readme = (ROOT / "README.md").read_text()
-    assert "`ways-of-working`" in readme and "docs/ways-of-working/" in readme

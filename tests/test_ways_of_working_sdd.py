@@ -1,4 +1,4 @@
-# [origin ref=llm-dsl-c21k req=REQ-WAYS-OF-WORKING-009,REQ-WAYS-OF-WORKING-010,REQ-WAYS-OF-WORKING-011 c4=sdd_skills/sdd_orchestrator]
+# [origin ref=llm-dsl-c21k,llm-dsl-3h0c req=REQ-WAYS-OF-WORKING-009,REQ-WAYS-OF-WORKING-010,REQ-WAYS-OF-WORKING-011 c4=sdd_skills/sdd_orchestrator]
 #   [intent]Doc-contract tests that sdd, conductor, implement, security-review and RULES wire the ways-of-working guardrails, zones, Stop rule and protected rules.md, with negative controls.[/intent]
 # [/origin]
 
@@ -50,6 +50,14 @@ def rules_in_protected_set(rules_text: str, tmp: Path) -> bool:
     return RULES_MD in lib.protected_set(tmp)
 
 
+def flat(t: str) -> str:
+    return re.sub(r"\s+", " ", t)
+
+
+def missing_builtin_stop_paths(check_text: str) -> list[str]:
+    return [p for p in BUILTIN_STOP if f"`{p}`" not in check_text]
+
+
 def stop_check_text() -> str:
     t = sect(rd("skills", "conductor", "SKILL.md"), "3b. Verify each job independently", 3)
     m = re.search(r"\*\*Stop-path check\.\*\*.*?(?=\n\nIf verification contradicts)", t, re.S)
@@ -65,7 +73,7 @@ def test_sdd_guardrails_check_precedes_docs_phase_in_order():
     assert t.index("**Guardrails check**") > t.index("### 0. Setup")
 
 
-def test_sdd_guardrails_check_after_docs_phase_negative_control_fails_predicate():
+def test_sdd_guardrails_check_order_predicate_fails_when_check_moves_after_docs_phase():
     t = rd("skills", "sdd", "SKILL.md")
     broken = t.replace("**Guardrails check**", "**Renamed check**", 1) + "\n**Guardrails check**\n"
     assert guardrails_before_docs_ok(broken) is False
@@ -75,7 +83,11 @@ def test_sdd_guardrails_check_describes_protocol_and_silent_valid_path():
     t = rd("skills", "sdd", "SKILL.md")
     g = t[t.index("**Guardrails check**"): t.index("### Zones between gates")]
     assert has(g, r"skills/ways-of-working/SKILL\.md", r"approval protocol", re.escape(RULES_MD))
-    assert has(g, r"## Zones", r"## Enforcement", r"Approved:", r"guardrails.{0,20}mode", r"wait", r"say nothing")
+    assert has(g, r"## Zones", r"## Enforcement", r"Approved:", r"guardrails.{0,20}mode")
+    f = flat(g)
+    assert "If `docs/ways-of-working/rules.md` is missing, has no `## Zones` or `## Enforcement` section, or has no valid `Approved:` line" in f
+    assert "run the ways-of-working `guardrails` mode inline and wait for the operator's approval before any phase advances" in f
+    assert "If it is valid, say nothing and ask nothing." in f
 
 
 # ---- sdd: zones ----
@@ -115,13 +127,12 @@ def test_conductor_worker_template_carries_stop_rule_and_stop_tag():
     assert "[stop]<Stop-zone need, not acted on>[/stop]" in tmpl
 
 
-def test_conductor_step_3b_builtin_stop_set_lists_every_required_path():
+def test_conductor_stop_path_check_builtin_set_lists_every_required_path():
     c = stop_check_text()
-    missing = [p for p in BUILTIN_STOP if f"`{p}`" not in c]
-    assert missing == []
+    assert missing_builtin_stop_paths(c) == []
 
 
-def test_conductor_step_3b_stop_check_rejects_unless_operator_exception_covers_it():
+def test_conductor_stop_path_check_rejects_unless_operator_exception_covers_it():
     c = stop_check_text()
     assert has(c, r"Stop paths in\s+`docs/ways-of-working/rules\.md`", r"always checked", r"rejected and queued as a\s+Stop need", r"operator granted in their own words", r"REQ-WAYS-OF-WORKING-015")
     assert not has(c, r"\[out\]` lists it")
@@ -129,9 +140,10 @@ def test_conductor_step_3b_stop_check_rejects_unless_operator_exception_covers_i
 
 
 def test_conductor_builtin_stop_check_missing_path_negative_control_is_detected():
-    c = stop_check_text().replace("`.github/workflows/**`", "")
-    missing = [p for p in BUILTIN_STOP if f"`{p}`" not in c]
-    assert missing == [".github/workflows/**"]
+    original = stop_check_text()
+    c = original.replace("`.github/workflows/**`", "")
+    assert c != original
+    assert missing_builtin_stop_paths(c) == [".github/workflows/**"]
 
 
 # ---- implement ----
@@ -139,7 +151,8 @@ def test_conductor_builtin_stop_check_missing_path_negative_control_is_detected(
 def test_implement_documents_stop_rule_and_stop_result_tag():
     t = rd("skills", "implement", "SKILL.md")
     assert has(t, r"Stop rule:.*do not act", r"\[stop\]<what and why>\[/stop\]", r"\[result\]")
-    summary = t[t.rindex("## Worker Rules Summary"):] if "## Worker Rules Summary" in t else t[-1500:]
+    assert "## Worker Rules Summary" in t
+    summary = sect(t, "Worker Rules Summary", 2)
     assert has(summary, r"Stop-zone need", r"\[stop\]")
 
 
@@ -169,7 +182,7 @@ def test_rules_dsl_result_format_documents_stop_tag():
 
 # ---- security-review step 11 ----
 
-def test_security_review_step_11_redact_check_paths_include_ways_of_working():
+def test_security_review_redact_check_paths_include_ways_of_working():
     t = rd("skills", "security-review", "SKILL.md")
     m = re.search(r"^.*redact-check --paths .*$", t, re.M)
     assert m
