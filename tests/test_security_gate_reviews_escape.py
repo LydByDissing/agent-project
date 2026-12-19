@@ -74,3 +74,22 @@ def test_skill_example_and_instruction_use_escaped_stars():
     t = (ROOT / "skills/security-review/SKILL.md").read_text(encoding="utf-8")
     assert r"- docs/source/security/\*\*=accepted" in t
     assert "write each `*` as `\\*`" in t
+
+
+def test_escaped_space_cannot_smuggle_a_match_all_pattern():
+    rec = lib.parse_reviews_text(table(r"skills/x.md\ *=accepted"))[0]
+    assert lib.accepted_patterns(rec["protected"]) == []
+
+
+def test_bare_star_patterns_are_never_accepted():
+    assert lib.accepted_patterns("*=accepted **=accepted /**=accepted */**=accepted") == []
+
+
+def test_real_paths_and_dir_globs_are_accepted():
+    pats = lib.accepted_patterns("docs/source/security/**=accepted skills/x.md=accepted hooks/**=rejected")
+    assert pats == ["docs/source/security/**", "skills/x.md"]
+
+
+def test_other_cells_keep_backslashes():
+    rec = lib.parse_reviews_text(table(r"docs/source/security/\*\*=accepted", outcome=r"a\*b"))[0]
+    assert rec["outcome"] == r"a\*b"
