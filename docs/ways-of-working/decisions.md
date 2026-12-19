@@ -154,3 +154,15 @@ Append-only. Only the Reviewed: and Status: fields of an entry change.
 - Rule used: none
 - Reviewed: pending
 - Brief: llm-dsl-cwpg1
+
+### 2026-12-19 Scorer uses the model loaded in Studio's Decisions settings
+- ID: 2026-12-19-14
+- Chose: decider.json "model": "default", so requests use whatever the operator loaded in Studio's Decisions settings; the score line records the model and device that actually answered
+- Instead of: naming a model per request, which made Studio load and unload models on the fly (503 churn, a stuck laya-multilingual load)
+- Why: the operator reports loading through Decisions settings works reliably; the scorer must never trigger model loads (Stop)
+- Confidence: high
+- To undo: set "model" back to a model name in decider.json
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
