@@ -142,3 +142,15 @@ Append-only. Only the Reviewed: and Status: fields of an entry change.
 - Rule used: none
 - Reviewed: pending
 - Brief: llm-dsl-cwpg1
+
+### 2026-12-19 Wait out "model loading" 503s
+- ID: 2026-12-19-13
+- Chose: on 503 with error_type model_loading, wait 5 s and retry within timeout_s; other 503s still fail the run
+- Instead of: failing the run on the first 503
+- Why: Studio unloads an idle decision model, so the first call of a run usually finds it loading
+- Confidence: medium
+- To undo: remove the retry loop in Client.ask
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1

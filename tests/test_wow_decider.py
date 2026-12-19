@@ -43,6 +43,7 @@ class Fake:
         self.sleep = 0.0
         self.ctx_limit = 0
         self.devices = []
+        self.loading = 0
         fake = self
 
         class H(BaseHTTPRequestHandler):
@@ -60,7 +61,11 @@ class Fake:
                 code = {"500": 500, "503": 503, "redirect": 302}.get(fake.mode, 200)
                 payload = b"{}"
                 st = (json.loads(body) if body else {}).get("state", "") if self.path == "/v1/systemone" else ""
-                if fake.ctx_limit and len(st) > fake.ctx_limit:
+                if self.path == "/v1/systemone" and fake.loading > 0:
+                    fake.loading -= 1
+                    code = 503
+                    payload = b'{"detail":{"error_type":"model_loading","message":"still loading"}}'
+                elif fake.ctx_limit and len(st) > fake.ctx_limit:
                     code = 422
                     payload = b'{"detail":{"message":"State and questions exceed the Laya context window."}}'
                 self.send_response(code)
@@ -730,3 +735,22 @@ def test_entry_cannot_contain_its_own_delimiter(tmp_path, fake, run):
     s2 = scores(root2)[0]
     assert _delim(s2["state"]) != d
     assert s2["flagged"] is True
+
+
+def test_model_loading_503_is_waited_out_and_the_entry_is_scored(tmp_path, fake, run, monkeypatch):
+    monkeypatch.setattr(wd, "LOAD_WAIT_S", 0.01)
+    root = make_project(tmp_path, fake, name="load1")
+    fake.loading = 2
+    _, out = run(root)
+    assert out == "scored 1, skipped 0, failed 0\n"
+    assert len(fake.asks()) == 3
+
+
+def test_model_still_loading_after_timeout_fails_with_loading_kind(tmp_path, fake, run, monkeypatch):
+    monkeypatch.setattr(wd, "LOAD_WAIT_S", 0.4)
+    root = make_project(tmp_path, fake, name="load2", cfg={"timeout_s": 1})
+    fake.loading = 100
+    _, out = run(root)
+    assert out == "scored 0, skipped 0, failed 1\n"
+    assert (wow_of(root) / "decider.log").read_text().split()[-1] == "loading"
+

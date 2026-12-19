@@ -22,6 +22,7 @@ MAX_RUN = 5
 BACKOFF_S = 600
 HOSTS = ("127.0.0.1", "::1")
 BRIEF_PARTS = (("goal", "Goal"), ("not_in_scope", "Not in scope"), ("when_in_doubt", "When in doubt"))
+LOAD_WAIT_S = 5
 ZONES = (
     "Free: reversible, local, inside the brief; no question needed.\n"
     "Log (decide and log): a choice the owner could reasonably reverse; make it and log it.\n"
@@ -258,8 +259,12 @@ class Client:
         except urllib.error.HTTPError as e:
             if 300 <= e.code < 400:
                 raise Fail("redirect")
-            ctx = e.code == 422 and b"context window" in e.read(2048)
-            raise Fail("http_ctx" if ctx else f"http_{e.code}")
+            body = e.read(2048)
+            if e.code == 422 and b"context window" in body:
+                raise Fail("http_ctx")
+            if e.code == 503 and b"model_loading" in body:
+                raise Fail("loading")
+            raise Fail(f"http_{e.code}")
         except (urllib.error.URLError, OSError, http.client.HTTPException):
             raise Fail("conn")
         except ValueError:
@@ -274,7 +279,14 @@ class Client:
         return v if isinstance(v, str) else None
 
     def ask(self, state: str) -> dict:
-        return self.call("/v1/systemone", {"state": state, "model": self.cfg["model"], "questions": QUESTIONS})
+        end = time.monotonic() + self.cfg["timeout_s"]
+        while True:
+            try:
+                return self.call("/v1/systemone", {"state": state, "model": self.cfg["model"], "questions": QUESTIONS})
+            except Fail as x:
+                if str(x) != "loading" or time.monotonic() + LOAD_WAIT_S > end:
+                    raise
+                time.sleep(LOAD_WAIT_S)
 
 
 def r3(x) -> float:
