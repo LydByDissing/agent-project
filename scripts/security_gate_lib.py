@@ -76,6 +76,9 @@ def parse_dir(root: Path, kinds: tuple[str, ...]) -> list[dict]:
 REVIEW_KEYS = ("run", "stage", "review", "range", "findings", "outcome")
 
 
+RST_ESC = re.compile(r"\\(.)")
+
+
 def parse_reviews_text(text: str) -> list[dict]:
     rows: list[list[str]] = []
     for raw in text.splitlines():
@@ -89,7 +92,7 @@ def parse_reviews_text(text: str) -> list[dict]:
     keys = REVIEW_KEYS
     if rows and rows[0][0] == "Run":
         keys = tuple(re.sub(r"[^a-z0-9]+", "_", c.lower()).strip("_") for c in rows[0])
-    return [{k: ("" if v == "-" else v) for k, v in zip(keys, r)} for r in rows if r and RUN_ID.match(r[0])]
+    return [{k: ("" if v == "-" else RST_ESC.sub(r"\1", v)) for k, v in zip(keys, r)} for r in rows if r and RUN_ID.match(r[0])]
 
 
 def parse_reviews(path: Path) -> list[dict]:

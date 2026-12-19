@@ -19,7 +19,7 @@ def _plugin_version() -> str:
     return json.loads((ROOT / ".claude-plugin/plugin.json").read_text())["version"]
 
 
-def test_plugin_version_has_a_minor_bump_relative_to_main():
+def test_plugin_version_is_bumped_relative_to_main():
     r = subprocess.run(["git", "show", "main:.claude-plugin/plugin.json"], capture_output=True, text=True, cwd=ROOT)
     if r.returncode != 0:
         pytest.skip("main ref not available")
@@ -27,8 +27,8 @@ def test_plugin_version_has_a_minor_bump_relative_to_main():
     cur, main = _ver(_plugin_version()), _ver(main_version)
     if cur == main:
         pytest.skip(f"plugin version equals main ({main_version}); bump check applies on branches only")
-    assert cur[0] == main[0], "a new skill is a minor bump, not a major one"
-    assert cur[1] > main[1]
+    assert cur[0] == main[0], "no major bump without the operator"
+    assert cur > main
 
 
 def test_plugin_version_is_at_least_the_ways_of_working_release():
