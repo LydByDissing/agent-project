@@ -82,3 +82,39 @@ Append-only. Only the Reviewed: and Status: fields of an entry change.
 - Rule used: none
 - Reviewed: agreed ("Separate fix first (Recommended)")
 - Brief: llm-dsl-cwpg1
+
+### 2026-12-19 Prompt v2 for small context windows
+- ID: 2026-12-19-08
+- Chose: prompt_version pv2 — one-word question criteria, a compact zone summary (built-in zones + the project's Stop lines only) that can be cut after the brief, and one retry with a 40% smaller payload on a 422 context-window error (cut recorded as retry_ctx)
+- Instead of: pv1 with long criteria and the full Zones section, which never fits laya-english's window
+- Why: laya-english rejected every pv1 payload; operator chose the laya path first
+- Confidence: medium
+- To undo: revert scripts/wow_decider.py to pv1 questions and zone text; prompt_version keeps the series apart
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-19 Failure kinds carry the HTTP status
+- ID: 2026-12-19-09
+- Chose: log http_<code> and http_ctx (status only, never the response body)
+- Instead of: a single "http" kind
+- Why: intermittent 20 s failures (503 while loading or busy) could not be told apart
+- Confidence: high
+- To undo: map all HTTP errors back to "http"
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-19 main() merges its env argument over the process environment
+- ID: 2026-12-19-10
+- Chose: env = {**os.environ, **env} in wow_decider.main, passed through to load_token
+- Instead of: ignoring the env argument for the token (defect found by t2) or replacing the environment entirely
+- Why: fixes the defect while token and port still come from one source (the environment)
+- Confidence: high
+- To undo: one line in main()
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
