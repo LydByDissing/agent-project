@@ -182,6 +182,10 @@ Each wave is a set of jobs with no unresolved dependencies.
 - ``.sdd/now.json`` (wave and job status), plus starting and opening the
   Learn App on the first wave of a run, unless ``SDD_LEARN=off``. It never
   waits on the Learn App (FEAT-OPERATOR-EDU).
+- The Stop rule in every worker prompt and the Stop-path check of each
+  worker's changes (built-in paths plus the project's ``rules.md``). Logs
+  ``[stop]`` reports and rejected paths to ``docs/ways-of-working/decisions.md``
+  as ``Zone: stop`` entries (FEAT-WAYS-OF-WORKING, REQ-WAYS-OF-WORKING-010).
 
 **Does NOT**:
 
