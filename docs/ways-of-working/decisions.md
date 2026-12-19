@@ -33,3 +33,15 @@ Append-only. Only the Reviewed: and Status: fields of an entry change.
 - Status: closed
 - Reviewed: agreed ("Approve (Recommended)")
 - Brief: docs/ways-of-working/briefs/2026-12-19-pytest-return-warnings.md
+
+### 2026-12-19 Release test allows patch bumps
+- ID: 2026-12-19-07
+- Chose: tests/test_ways_of_working_release.py checks "same major, version greater than main" instead of "minor greater than main"
+- Instead of: a minor bump (2.6.0) for a bug fix
+- Why: the minor-bump assertion was for the release that introduced ways-of-working (REQ-WAYS-OF-WORKING-008, merged); it would block every patch release; the general bump rule still holds
+- Confidence: medium
+- To undo: restore the two assertion lines
+- Zone: decide
+- Rule used: Bump the plugin version with every behaviour change
+- Reviewed: pending
+- Brief: fix/reviews-protected-escape (operator: "Separate fix first")

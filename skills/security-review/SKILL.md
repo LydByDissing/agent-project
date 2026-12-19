@@ -499,7 +499,9 @@ AskUserQuestion. Without a yes, do not commit.
    Findings, Outcome. At `stage=design` Tree is the hash and Protected is `-`.
    At `stage=post`, Protected lists every changed protected path that the
    operator accepted in step 7 as `path=accepted`, space separated, always
-   including `docs/source/security/**`; `-` only if nothing changed.
+   including `docs/source/security/**`; `-` only if nothing changed. In the RST
+   cell write each `*` as `\*` (RST would read `**` as bold and the docs build
+   fails); the gate reads the cell with the escapes removed.
 
    ```rst
       * - 87708f1a
@@ -508,7 +510,7 @@ AskUserQuestion. Without a yes, do not commit.
         - a429fd8
         - 4f2c9d1..8be07a3
         - 3b1f0c52...64 hex chars of the tree hash...
-        - docs/source/security/**=accepted skills/security-review/SKILL.md=accepted
+        - docs/source/security/\*\*=accepted skills/security-review/SKILL.md=accepted
         - 3 (SP-01..03)
         - 01 mitigated, 02 accepted, 03 noted; not reviewed: docs/source/_static/big.svg
    ```

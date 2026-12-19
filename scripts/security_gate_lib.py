@@ -76,6 +76,9 @@ def parse_dir(root: Path, kinds: tuple[str, ...]) -> list[dict]:
 REVIEW_KEYS = ("run", "stage", "review", "range", "findings", "outcome")
 
 
+STAR_ESC = "\\*"
+
+
 def parse_reviews_text(text: str) -> list[dict]:
     rows: list[list[str]] = []
     for raw in text.splitlines():
@@ -89,7 +92,12 @@ def parse_reviews_text(text: str) -> list[dict]:
     keys = REVIEW_KEYS
     if rows and rows[0][0] == "Run":
         keys = tuple(re.sub(r"[^a-z0-9]+", "_", c.lower()).strip("_") for c in rows[0])
-    return [{k: ("" if v == "-" else v) for k, v in zip(keys, r)} for r in rows if r and RUN_ID.match(r[0])]
+    return [{k: ("" if v == "-" else v.replace(STAR_ESC, "*") if k == "protected" else v) for k, v in zip(keys, r)} for r in rows if r and RUN_ID.match(r[0])]
+
+
+def accepted_patterns(protected: str) -> list[str]:
+    ent = [e.rpartition("=") for e in split_ids(protected)]
+    return [e[0] for e in ent if e[2] == "accepted" and e[0].strip("*/") and "\\" not in e[0]]
 
 
 def parse_reviews(path: Path) -> list[dict]:
@@ -500,8 +508,7 @@ def run_check(repo: Path, docs: Path, feat: str, stage: str, epic_id: str, main:
                 hits = protected_hits(repo, [p for p in ch if p], base)
                 if hits:
                     ok = rec in added_rows(repo)
-                    ent = [e.rpartition("=") for e in split_ids(rec.get("protected", ""))]
-                    acc = [e[0] for e in ent if e[2] == "accepted"]
+                    acc = accepted_patterns(rec.get("protected", ""))
                     if not ok:
                         errs.append("post record was not added by the latest commit touching reviews.rst while protected paths changed")
                     errs += [f"protected path {p} changed since design head {dh[:8]} without an operator decision in the post record" for p in hits if not (ok and any(glob_match(a, p) for a in acc))]
