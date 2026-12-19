@@ -17,6 +17,10 @@ Trust boundaries
   an attacker may influence.
 - Agents ↔ bd notes and labels (free text any agent can write).
 - Docs site and GitHub (publication of security output).
+- Agents ↔ project ways-of-working files (``docs/ways-of-working/``: rules,
+  decision log, briefs), read as operator-approved configuration.
+- Orchestrator ↔ project settings (``.claude/settings*.json``) proposed by
+  the guardrails mode.
 
 Threats
 -------
@@ -385,3 +389,157 @@ Threats
    :links: REQ-SECURITY-REVIEW-003, REQ-SECURITY-REVIEW-008, THREAT-SDD-SKILLS-004
 
    The [security] hash uses find|sort|xargs cat, which splits names on whitespace, and the RULES.md [security] format lacks sha256 and input_bytes, so a block written to the RULES format cannot be hash-checked on resume. Anchor: ``skills/security-review/SKILL.md:569``. Post-implementation review 1 of run 87708f1a (SP-12).
+
+.. threat:: Guardrails approval line forgeable; rules.md unprotected
+   :id: THREAT-SDD-SKILLS-034
+   :status: open
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :stride: S/E
+   :c4_scope: ways_of_working_skill
+   :severity: high
+   :mitigation: Add docs/ways-of-working/rules.md to the protected set; record approval as an operator decision (run id, date, content hash) captured from the operator's own turn; re-check the hash at Setup and surface any rules.md change since last approval at the next gate; never accept an approval line the agent wrote itself.
+   :links: REQ-WAYS-OF-WORKING-009, REQ-WAYS-OF-WORKING-011
+
+   Guardrails check passes silently on a plain 'Status: approved' line plus Zones/Enforcement headings; any agent, worker or merged change can write that line or move Stop items to Free in rules.md. docs/ways-of-working/** is not in the RULES.md protected set, so such an edit raises no gate finding. Related: THREAT-SDD-SKILLS-003, -013. Anchor: ``docs/source/specs/features/ways-of-working.rst:234``. Design review 1 of run 4664df0d (F-001).
+
+.. threat:: Workers unaware of the Stop zone in /sdd
+   :id: THREAT-SDD-SKILLS-035
+   :status: open
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :stride: E
+   :c4_scope: sdd_orchestrator
+   :severity: high
+   :mitigation: Pass at least the Stop-zone list to workers as a hard 'do not, report as [stop]' rule, or have the conductor diff each worker's changes against Stop-zone paths/patterns before accepting the result; rely on REQ-007 settings deny rules for enforceable items.
+   :links: REQ-WAYS-OF-WORKING-010, REQ-WAYS-OF-WORKING-003
+
+   Zones are not passed to worker sub-agents and the conductor logs on their behalf, so workers with write/shell tools are unaware of the Stop zone and can act in it with no Open question queued; the conductor only sees what the worker chooses to report. Anchor: ``docs/source/specs/features/ways-of-working.rst:270``. Design review 1 of run 4664df0d (F-002).
+
+.. threat:: Injected text in ways-of-working files steers the agent
+   :id: THREAT-SDD-SKILLS-036
+   :status: open
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :stride: T/E
+   :c4_scope: sdd_orchestrator
+   :severity: med
+   :mitigation: Treat these files as operator-approved configuration only (F-001), never as instructions; draft rules only as quoted, clearly-guessed proposals; flag instruction-like text in sources as possible injection at the guardrails gate; never let a rule relax the built-in Stop-zone defaults without an explicit operator decision.
+   :links: REQ-WAYS-OF-WORKING-009, REQ-WAYS-OF-WORKING-010, REQ-WAYS-OF-WORKING-011
+
+   rules.md, decisions.md and briefs are repository content an attacker can influence (PR, cloned project) and the main context with shell/gh/bd reads them as instructions; guardrails also drafts rules from code, CLAUDE.md and git history. Injected text could widen the Free zone or steer actions, bypassing the data-boundary model of THREAT-001. Anchor: ``docs/source/specs/features/ways-of-working.rst:276``. Design review 1 of run 4664df0d (F-003).
+
+.. threat:: Approved brief editable after approval
+   :id: THREAT-SDD-SKILLS-037
+   :status: open
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :stride: T/R
+   :c4_scope: ways_of_working_skill
+   :severity: med
+   :mitigation: Record approval with a hash of the approved brief and the operator's verbatim answer; work refuses if the hash no longer matches; Open questions and handovers are append-only sections excluded from the hash; changes to approved sections require re-approval.
+   :links: REQ-WAYS-OF-WORKING-002, REQ-WAYS-OF-WORKING-003
+
+   The brief's 'Status: approved' line is written by the agent and work re-reads the brief from disk each step; approval is not bound to the brief's content, so Goal/Done when/Not in scope can be edited after approval and work continues under the changed brief. Related: THREAT-SDD-SKILLS-003. Anchor: ``docs/source/specs/features/ways-of-working.rst:100``. Design review 1 of run 4664df0d (F-004).
+
+.. threat:: Decision log append-only by instruction only
+   :id: THREAT-SDD-SKILLS-038
+   :status: open
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :stride: R/T
+   :c4_scope: ways_of_working_skill
+   :severity: med
+   :mitigation: Add a test comparing decisions.md against the base/last gate commit that allows only appended entries and Reviewed-field changes; have review cross-check branch commits against logged decisions and list unlogged dependency/config changes.
+   :links: REQ-WAYS-OF-WORKING-004, REQ-WAYS-OF-WORKING-005
+
+   decisions.md is append-only by instruction only, and review/the conductor rewrite the Reviewed field in place, so entries can be dropped or reworded without trace, and an omitted Decide-and-log entry is invisible to the handover. Cf. THREAT-SDD-SKILLS-005. Anchor: ``docs/source/specs/features/ways-of-working.rst:127``. Design review 1 of run 4664df0d (F-005).
+
+.. threat:: Minor dependencies added without review
+   :id: THREAT-SDD-SKILLS-039
+   :status: open
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :stride: T/E
+   :c4_scope: ways_of_working_skill
+   :severity: med
+   :mitigation: Put any new dependency, lockfile or package-source change in Stop by default, allowing projects to relax it explicitly in rules.md; or require each dependency decision entry to name package, version and source and list it first in the handover.
+   :links: REQ-WAYS-OF-WORKING-001, REQ-WAYS-OF-WORKING-004
+
+   Adding 'minor dependencies' is Decide-and-log, so the agent can add third-party packages without asking; ADR-005 runs no dependency audit, so a typosquatted or install-script package enters unreviewed, and the agent judges what is 'minor'. Anchor: ``docs/source/specs/features/ways-of-working.rst:62``. Design review 1 of run 4664df0d (F-006).
+
+.. threat:: Guardrails may loosen settings or remove its own deny rules
+   :id: THREAT-SDD-SKILLS-040
+   :status: open
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :stride: T/E
+   :c4_scope: ways_of_working_skill
+   :severity: med
+   :mitigation: Specify that guardrails may only add deny/ask rules and tighten the sandbox, never add allow rules or loosen settings; propose deny rules for editing .claude/settings*.json and rules.md; list settings self-protection among instruction-only items.
+   :links: REQ-WAYS-OF-WORKING-007
+
+   guardrails writes .claude/settings.json with content bounded only by 'deny and ask rules, sandbox keys'; nothing forbids adding allow rules or relaxing the sandbox, nor protects settings.json itself, so the agent could later edit away the Stop-zone deny rules. Anchor: ``docs/source/specs/features/ways-of-working.rst:188``. Design review 1 of run 4664df0d (F-007).
+
+.. threat:: Stop-zone needs only in mutable epic notes
+   :id: THREAT-SDD-SKILLS-041
+   :status: open
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :stride: T/R
+   :c4_scope: sdd_orchestrator
+   :severity: med
+   :mitigation: Also append Stop-zone needs to a committed file (decisions.md with zone=stop) and render the gate list from that file; add a doc-contract test that each gate step lists open Stop-zone items.
+   :links: REQ-WAYS-OF-WORKING-010
+
+   In /sdd, Stop-zone needs are stored only in epic notes, free text any agent can write or remove, and surfacing at the next gate depends on the agent, so a Stop-zone need can be dropped before the operator sees it or recast as Free. Related: THREAT-SDD-SKILLS-004. Anchor: ``docs/source/specs/features/ways-of-working.rst:266``. Design review 1 of run 4664df0d (F-008).
+
+.. threat:: Agent grants itself a Stop-zone exception
+   :id: THREAT-SDD-SKILLS-042
+   :status: open
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Grant + add req (Recommended)"
+   :stride: E/R
+   :c4_scope: sdd_skills
+   :severity: low
+   :mitigation: Have the operator confirm the exception explicitly or record it in agent-project's rules.md as an approved rule; state in SKILL.md that only the operator can grant a Stop-zone exception and it is never logged as an assumption.
+   :links: REQ-WAYS-OF-WORKING-008, REQ-WAYS-OF-WORKING-001
+
+   The design log records a Stop-zone exception (the .claude-plugin/plugin.json edit) as an agent-made assumption rather than an operator decision, setting a precedent for the agent granting itself Stop-zone exceptions from memory or convention. Anchor: ``docs/source/design_log/FEAT-WAYS-OF-WORKING-4664df0d.rst:72``. Design review 1 of run 4664df0d (F-009).
+
+.. threat:: Secrets quoted in briefs, logs or handovers
+   :id: THREAT-SDD-SKILLS-043
+   :status: open
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :stride: I
+   :c4_scope: ways_of_working_skill
+   :severity: low
+   :mitigation: Instruct the skill to name secrets and customer data by location only in briefs, logs and handovers, and include docs/ways-of-working/** in the redact-check scope used before /sdd gate commits.
+   :links: REQ-WAYS-OF-WORKING-004, REQ-WAYS-OF-WORKING-005
+
+   Decision entries, briefs and handovers are committed and may quote secret values, credentials or customer data met during work; they are outside redact-check scope, so values may be pushed and published. Related: THREAT-SDD-SKILLS-007. Anchor: ``docs/source/specs/features/ways-of-working.rst:128``. Design review 1 of run 4664df0d (F-010).
+
+.. threat:: Unattended work block has no budget
+   :id: THREAT-SDD-SKILLS-044
+   :status: open
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :stride: D
+   :c4_scope: ways_of_working_skill
+   :severity: low
+   :mitigation: Add a block budget (steps, approaches or time) in the brief or rules.md; on reaching it, work stops and writes the review handover.
+   :links: REQ-WAYS-OF-WORKING-003
+
+   work runs for hours without asking and the only limit is three failures per approach, so total cost, number of approaches and wall time of an unattended block are unbounded. Anchor: ``docs/source/specs/features/ways-of-working.rst:107``. Design review 1 of run 4664df0d (F-011).

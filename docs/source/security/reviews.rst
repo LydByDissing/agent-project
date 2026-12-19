@@ -17,6 +17,8 @@ before the commit that added it.
 Run 87708f1a base: ``a429fd8``, confirmed by the operator 2026-11-22 (HEAD when the epic was created; stacked on
 FEAT-OPERATOR-EDU, so not the merge-base with main).
 
+Run 4664df0d base: ``508b2ec``, confirmed by the operator 2026-12-19 (main HEAD when the epic was created).
+
 .. list-table::
    :header-rows: 1
 
@@ -74,4 +76,12 @@ FEAT-OPERATOR-EDU, so not the merge-base with main).
      - -
      - 12 (SP-01..12, THREAT-SDD-SKILLS-022..033)
      - paused by operator before decisions; all findings open; mitigated evidence collected for 001-003, 005-010, 012-014 but not confirmed; not reviewed: sdd/plan/arch-review diffs, conf.py, plugin.json, tests, docs, learn
-
+   * - 4664df0d
+     - design
+     - 1
+     - 508b2ec
+     - 508b2ec..b1f5bf5
+     - a6ff59842f908e5cdd0dff4110626fb50f1430e29dfed49af55248c85f3c82e2
+     - -
+     - 11 (F-001..011, THREAT-SDD-SKILLS-034..044)
+     - all 11 add requirement (operator); 042 also grants the plugin.json version bump; reset 1; not reviewed: none
