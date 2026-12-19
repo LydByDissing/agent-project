@@ -31,3 +31,22 @@ Approved: 2026-12-19 by operator, sha256=f13df0135c031074b3545013f12eafda7b688b9
 - Q2 (Stop: protected set, `pytest.ini`): make `PytestReturnNotNoneWarning` an error (`filterwarnings = error::pytest.PytestReturnNotNoneWarning`) so the pattern cannot return. Options: approve the pytest config edit / skip. Recommendation: approve.
 
 ## Handover
+### 2026-12-19 block 1
+
+Log integrity: ok (decisions.md only grew; no dependency, lockfile or settings changes).
+
+**1. Done**
+- No PytestReturnNotNoneWarning: done. `python3 -m pytest tests/ -q` → 1050 passed, 1 failed, 0 warnings (was 9 warnings). The failure is Q1.
+- Converted tests can fail: done. Sabotage in a worktree (`check_round_trip_fidelity` returns False) → `test_round_trip_fidelity` fails.
+- Runners keep exit codes: done. `tests/test_validation.py` exits 1 before and after (AC6 already failed); `tests/test_bd_pipeline.py` exits 0.
+
+**2. Open questions**
+- Q1 AC6 schema resilience really fails (`security-check status preserved`). (a) fix parser/fixture in a new brief, (b) `xfail(strict=True)` + bd issue now, (c) leave red. Recommend (b) then (a).
+- Q2 make the warning an error in `pytest.ini` (protected set). Recommend approve.
+
+**3. Decisions made for you** (least certain first)
+- medium: test conversion = `check_*` helper + asserting `test_*` wrapper, instead of asserting in place and catching in `main()`. Undo: revert 4fba37a.
+
+**4. Not done**
+- AC6 is red on this branch until Q1 is answered.
+- Process note: a `git stash` during a bd test run collided with `.beads/interactions.jsonl`; recovered, nothing lost. Avoid stash while bd writes its log.
