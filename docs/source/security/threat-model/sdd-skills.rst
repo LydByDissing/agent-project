@@ -392,10 +392,10 @@ Threats
 
 .. threat:: Guardrails approval line forgeable; rules.md unprotected
    :id: THREAT-SDD-SKILLS-034
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: 4664df0d
-   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"; run=4664df0d decided_by=operator at=2026-12-19T13:19:18Z answer="Confirm all 15 (Recommended)"
    :stride: S/E
    :c4_scope: ways_of_working_skill
    :severity: high
@@ -404,12 +404,14 @@ Threats
 
    Guardrails check passes silently on a plain 'Status: approved' line plus Zones/Enforcement headings; any agent, worker or merged change can write that line or move Stop items to Free in rules.md. docs/ways-of-working/** is not in the RULES.md protected set, so such an edit raises no gate finding. Related: THREAT-SDD-SKILLS-003, -013. Anchor: ``docs/source/specs/features/ways-of-working.rst:234``. Design review 1 of run 4664df0d (F-001).
 
+   Evidence (post review 1, run 4664df0d): mitigation ``skills/ways-of-working/SKILL.md:73``; covering test ``tests/test_ways_of_working_skill.py::test_skill_states_single_approved_line_and_last_line_placement``; sabotage check in a throwaway worktree: patch ``- There is exactly one `Approved:` line. / + There is an `Approved:` line.`` made 1 test(s) fail; real tree clean. Process threat: doc-contract test with sabotage patch.
+
 .. threat:: Workers unaware of the Stop zone in /sdd
    :id: THREAT-SDD-SKILLS-035
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: 4664df0d
-   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"; run=4664df0d decided_by=operator at=2026-12-19T13:19:18Z answer="Confirm all 15 (Recommended)"
    :stride: E
    :c4_scope: sdd_orchestrator
    :severity: high
@@ -418,12 +420,14 @@ Threats
 
    Zones are not passed to worker sub-agents and the conductor logs on their behalf, so workers with write/shell tools are unaware of the Stop zone and can act in it with no Open question queued; the conductor only sees what the worker chooses to report. Anchor: ``docs/source/specs/features/ways-of-working.rst:270``. Design review 1 of run 4664df0d (F-002).
 
+   Evidence (post review 1, run 4664df0d): mitigation ``skills/conductor/SKILL.md:238``; covering test ``tests/test_ways_of_working_sdd.py::test_conductor_worker_template_carries_stop_rule_and_stop_tag``; sabotage check in a throwaway worktree: patch ``- Stop rule: the Stop list / + Note: the list`` made 1 test(s) fail; real tree clean. Process threat: doc-contract test with sabotage patch.
+
 .. threat:: Injected text in ways-of-working files steers the agent
    :id: THREAT-SDD-SKILLS-036
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: 4664df0d
-   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"; run=4664df0d decided_by=operator at=2026-12-19T13:19:18Z answer="Confirm all 15 (Recommended)"
    :stride: T/E
    :c4_scope: sdd_orchestrator
    :severity: med
@@ -432,12 +436,14 @@ Threats
 
    rules.md, decisions.md and briefs are repository content an attacker can influence (PR, cloned project) and the main context with shell/gh/bd reads them as instructions; guardrails also drafts rules from code, CLAUDE.md and git history. Injected text could widen the Free zone or steer actions, bypassing the data-boundary model of THREAT-001. Anchor: ``docs/source/specs/features/ways-of-working.rst:276``. Design review 1 of run 4664df0d (F-003).
 
+   Evidence (post review 1, run 4664df0d): mitigation ``skills/ways-of-working/SKILL.md:61``; covering test ``tests/test_ways_of_working_skill.py::test_files_are_data_section_declares_injection_handling``; sabotage check in a throwaway worktree: patch ``- possible injection / + a curiosity`` made 2 test(s) fail; real tree clean. Process threat: doc-contract test with sabotage patch.
+
 .. threat:: Approved brief editable after approval
    :id: THREAT-SDD-SKILLS-037
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: 4664df0d
-   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"; run=4664df0d decided_by=operator at=2026-12-19T13:19:18Z answer="Confirm all 15 (Recommended)"
    :stride: T/R
    :c4_scope: ways_of_working_skill
    :severity: med
@@ -446,12 +452,14 @@ Threats
 
    The brief's 'Status: approved' line is written by the agent and work re-reads the brief from disk each step; approval is not bound to the brief's content, so Goal/Done when/Not in scope can be edited after approval and work continues under the changed brief. Related: THREAT-SDD-SKILLS-003. Anchor: ``docs/source/specs/features/ways-of-working.rst:100``. Design review 1 of run 4664df0d (F-004).
 
+   Evidence (post review 1, run 4664df0d): mitigation ``skills/ways-of-working/SKILL.md:96``; covering test ``tests/test_ways_of_working_skill.py::test_skill_states_mismatch_means_unapproved_and_diff_shown``; sabotage check in a throwaway worktree: patch ``- treat the file as unapproved / + treat the file as approved`` made 1 test(s) fail; real tree clean. Process threat: doc-contract test with sabotage patch.
+
 .. threat:: Decision log append-only by instruction only
    :id: THREAT-SDD-SKILLS-038
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: 4664df0d
-   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"; run=4664df0d decided_by=operator at=2026-12-19T13:19:18Z answer="Confirm all 15 (Recommended)"
    :stride: R/T
    :c4_scope: ways_of_working_skill
    :severity: med
@@ -460,12 +468,14 @@ Threats
 
    decisions.md is append-only by instruction only, and review/the conductor rewrite the Reviewed field in place, so entries can be dropped or reworded without trace, and an omitted Decide-and-log entry is invisible to the handover. Cf. THREAT-SDD-SKILLS-005. Anchor: ``docs/source/specs/features/ways-of-working.rst:127``. Design review 1 of run 4664df0d (F-005).
 
+   Evidence (post review 1, run 4664df0d): mitigation ``skills/ways-of-working/SKILL.md:170``; covering test ``tests/test_ways_of_working_skill.py::test_review_mode_covers_integrity_check_and_handover_limits``; sabotage check in a throwaway worktree: patch ``- a log integrity failure / + a note`` made 1 test(s) fail; real tree clean. Process threat: doc-contract test with sabotage patch.
+
 .. threat:: Minor dependencies added without review
    :id: THREAT-SDD-SKILLS-039
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: 4664df0d
-   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"; run=4664df0d decided_by=operator at=2026-12-19T13:19:18Z answer="Confirm all 15 (Recommended)"
    :stride: T/E
    :c4_scope: ways_of_working_skill
    :severity: med
@@ -474,12 +484,14 @@ Threats
 
    Adding 'minor dependencies' is Decide-and-log, so the agent can add third-party packages without asking; ADR-005 runs no dependency audit, so a typosquatted or install-script package enters unreviewed, and the agent judges what is 'minor'. Anchor: ``docs/source/specs/features/ways-of-working.rst:62``. Design review 1 of run 4664df0d (F-006).
 
+   Evidence (post review 1, run 4664df0d): mitigation ``skills/ways-of-working/SKILL.md:40``; covering test ``tests/test_ways_of_working_skill.py::test_stop_row_names_new_dependency_lockfile_and_package_source``; sabotage check in a throwaway worktree: patch ``- a new dependency, lockfile or package-source change / + dependencies`` made 2 test(s) fail; real tree clean. Process threat: doc-contract test with sabotage patch.
+
 .. threat:: Guardrails may loosen settings or remove its own deny rules
    :id: THREAT-SDD-SKILLS-040
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: 4664df0d
-   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"; run=4664df0d decided_by=operator at=2026-12-19T13:19:18Z answer="Confirm all 15 (Recommended)"
    :stride: T/E
    :c4_scope: ways_of_working_skill
    :severity: med
@@ -488,12 +500,14 @@ Threats
 
    guardrails writes .claude/settings.json with content bounded only by 'deny and ask rules, sandbox keys'; nothing forbids adding allow rules or relaxing the sandbox, nor protects settings.json itself, so the agent could later edit away the Stop-zone deny rules. Anchor: ``docs/source/specs/features/ways-of-working.rst:188``. Design review 1 of run 4664df0d (F-007).
 
+   Evidence (post review 1, run 4664df0d): mitigation ``skills/ways-of-working/SKILL.md:115``; covering test ``tests/test_ways_of_working_skill.py::test_guardrails_mode_restricts_settings_diff_to_tightening``; sabotage check in a throwaway worktree: patch ``- Never add `allow` rules. / + Add `allow` rules if useful.`` made 1 test(s) fail; real tree clean. Process threat: doc-contract test with sabotage patch.
+
 .. threat:: Stop-zone needs only in mutable epic notes
    :id: THREAT-SDD-SKILLS-041
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: 4664df0d
-   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"; run=4664df0d decided_by=operator at=2026-12-19T13:19:18Z answer="Confirm all 15 (Recommended)"
    :stride: T/R
    :c4_scope: sdd_orchestrator
    :severity: med
@@ -502,12 +516,14 @@ Threats
 
    In /sdd, Stop-zone needs are stored only in epic notes, free text any agent can write or remove, and surfacing at the next gate depends on the agent, so a Stop-zone need can be dropped before the operator sees it or recast as Free. Related: THREAT-SDD-SKILLS-004. Anchor: ``docs/source/specs/features/ways-of-working.rst:266``. Design review 1 of run 4664df0d (F-008).
 
+   Evidence (post review 1, run 4664df0d): mitigation ``skills/sdd/SKILL.md:251``; covering test ``tests/test_ways_of_working_sdd.py::test_sdd_zones_gates_list_open_stop_entries_and_integrity_check``; sabotage check in a throwaway worktree: patch ``- lists the open `Zone: stop` entries from decisions.md / + lists the epic notes`` made 1 test(s) fail; real tree clean. Process threat: doc-contract test with sabotage patch.
+
 .. threat:: Agent grants itself a Stop-zone exception
    :id: THREAT-SDD-SKILLS-042
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: 4664df0d
-   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Grant + add req (Recommended)"
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Grant + add req (Recommended)"; run=4664df0d decided_by=operator at=2026-12-19T13:19:18Z answer="Confirm all 15 (Recommended)"
    :stride: E/R
    :c4_scope: sdd_skills
    :severity: low
@@ -516,12 +532,14 @@ Threats
 
    The design log records a Stop-zone exception (the .claude-plugin/plugin.json edit) as an agent-made assumption rather than an operator decision, setting a precedent for the agent granting itself Stop-zone exceptions from memory or convention. Anchor: ``docs/source/design_log/FEAT-WAYS-OF-WORKING-4664df0d.rst:72``. Design review 1 of run 4664df0d (F-009).
 
+   Evidence (post review 1, run 4664df0d): mitigation ``skills/ways-of-working/SKILL.md:47``; covering test ``tests/test_ways_of_working_skill.py::test_zones_section_states_stricter_zone_relaxation_and_operator_only_exceptions``; sabotage check in a throwaway worktree: patch ``- Only the operator grants a Stop exception / + The agent may grant a Stop exception`` made 1 test(s) fail; real tree clean. Process threat: doc-contract test with sabotage patch.
+
 .. threat:: Secrets quoted in briefs, logs or handovers
    :id: THREAT-SDD-SKILLS-043
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: 4664df0d
-   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"; run=4664df0d decided_by=operator at=2026-12-19T13:19:18Z answer="Confirm all 15 (Recommended)"
    :stride: I
    :c4_scope: ways_of_working_skill
    :severity: low
@@ -530,12 +548,14 @@ Threats
 
    Decision entries, briefs and handovers are committed and may quote secret values, credentials or customer data met during work; they are outside redact-check scope, so values may be pushed and published. Related: THREAT-SDD-SKILLS-007. Anchor: ``docs/source/specs/features/ways-of-working.rst:128``. Design review 1 of run 4664df0d (F-010).
 
+   Evidence (post review 1, run 4664df0d): mitigation ``skills/ways-of-working/SKILL.md:53``; covering test ``tests/test_ways_of_working_skill.py::test_zones_section_states_stricter_zone_relaxation_and_operator_only_exceptions``; sabotage check in a throwaway worktree: patch ``- Name secrets and customer data by location only / + Quote secrets where useful`` made 1 test(s) fail; real tree clean. Process threat: doc-contract test with sabotage patch.
+
 .. threat:: Unattended work block has no budget
    :id: THREAT-SDD-SKILLS-044
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: 4664df0d
-   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:49:00Z answer="Add requirements (Recommended)"; run=4664df0d decided_by=operator at=2026-12-19T13:19:18Z answer="Confirm all 15 (Recommended)"
    :stride: D
    :c4_scope: ways_of_working_skill
    :severity: low
@@ -544,12 +564,14 @@ Threats
 
    work runs for hours without asking and the only limit is three failures per approach, so total cost, number of approaches and wall time of an unattended block are unbounded. Anchor: ``docs/source/specs/features/ways-of-working.rst:107``. Design review 1 of run 4664df0d (F-011).
 
+   Evidence (post review 1, run 4664df0d): mitigation ``skills/ways-of-working/SKILL.md:158``; covering test ``tests/test_ways_of_working_skill.py::test_work_mode_writes_handover_when_budget_reached_and_stops_when_brief_is_wrong``; sabotage check in a throwaway worktree: patch ``- When the budget is reached, stop and write / + When the budget is reached, continue and write`` made 1 test(s) fail; real tree clean. Process threat: doc-contract test with sabotage patch.
+
 .. threat:: Guardrails check wording still accepts a plain status line
    :id: THREAT-SDD-SKILLS-045
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: 4664df0d
-   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:53:31Z answer="Add requirements (Recommended)"
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:53:31Z answer="Add requirements (Recommended)"; run=4664df0d decided_by=operator at=2026-12-19T13:19:18Z answer="Confirm all 15 (Recommended)"
    :stride: S/E
    :c4_scope: ways_of_working_skill
    :severity: med
@@ -558,12 +580,14 @@ Threats
 
    REQ-009 still defines the guardrails check as a plain 'Status: approved' line plus Zones/Enforcement headings that passes silently, while REQ-012 requires an 'Approved:' line with matching hash and verbatim operator answer. If the check is implemented from REQ-009 text the THREAT-SDD-SKILLS-034 bypass (agent-written status line) remains. Anchor: ``docs/source/specs/features/ways-of-working.rst:250``. Design review 2 of run 4664df0d (F-001).
 
+   Evidence (post review 1, run 4664df0d): mitigation ``skills/sdd/SKILL.md:228``; covering test ``tests/test_ways_of_working_sdd.py::test_sdd_guardrails_check_describes_protocol_and_silent_valid_path``; sabotage check in a throwaway worktree: patch ``- has no valid `Approved:` line / + has no `Status: approved` line`` made 1 test(s) fail; real tree clean. Process threat: doc-contract test with sabotage patch.
+
 .. threat:: Stop entries closable or self-agreed via exempt fields
    :id: THREAT-SDD-SKILLS-046
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: 4664df0d
-   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:53:31Z answer="Add requirements (Recommended)"
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:53:31Z answer="Add requirements (Recommended)"; run=4664df0d decided_by=operator at=2026-12-19T13:41:10Z answer="Confirm mitigated (Recommended)"
    :stride: T/R/E
    :c4_scope: ways_of_working_skill
    :severity: med
@@ -572,12 +596,14 @@ Threats
 
    REQ-014 exempts Reviewed:/Status: line changes from the integrity check, and REQ-015 treats 'Zone: stop' + 'Reviewed: agreed ("<verbatim>")' as an operator exception. An agent can therefore flip a Stop entry to closed (dropping it from the gate list, THREAT-041) or write a fabricated agreed answer (self-granted exception, THREAT-042) with no integrity failure. Anchor: ``docs/source/specs/features/ways-of-working.rst:386``. Design review 2 of run 4664df0d (F-002).
 
+   Evidence: mitigated together with THREAT-SDD-SKILLS-056 (decision-log checker) and skills/ways-of-working/SKILL.md review step (changes to Zone: stop entries never exempt), tests/test_ways_of_working_skill.py::test_changed_stop_entry_counts_as_open_until_operator_confirms.
+
 .. threat:: Deny rule on rules.md conflicts with modes that write it
    :id: THREAT-SDD-SKILLS-047
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: 4664df0d
-   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:53:31Z answer="Add requirements (Recommended)"
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:53:31Z answer="Add requirements (Recommended)"; run=4664df0d decided_by=operator at=2026-12-19T13:19:18Z answer="Confirm all 15 (Recommended)"
    :stride: T/E
    :c4_scope: ways_of_working_skill
    :severity: med
@@ -586,12 +612,14 @@ Threats
 
    REQ-007 always proposes a deny rule for editing docs/ways-of-working/rules.md, but learn (REQ-006), guardrails and REQ-011 must write approved rules to that file. The deny either breaks those modes or pushes the implementer to drop or work around it (e.g. via Bash writes), eroding THREAT-040/034 protection. Anchor: ``docs/source/specs/features/ways-of-working.rst:206``. Design review 2 of run 4664df0d (F-003).
 
+   Evidence (post review 1, run 4664df0d): mitigation ``skills/ways-of-working/SKILL.md:117``; covering test ``tests/test_ways_of_working_skill.py::test_guardrails_mode_restricts_settings_diff_to_tightening``; sabotage check in a throwaway worktree: patch ``- Always `ask` for Edit/Write of `docs/ways-of-working/rules.md` / + Always `deny` Edit/Write of `docs/ways-of-working/rules.md``` made 1 test(s) fail; real tree clean. Process threat: doc-contract test with sabotage patch.
+
 .. threat:: Conductor ignores built-in Stop paths
    :id: THREAT-SDD-SKILLS-048
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: 4664df0d
-   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:53:31Z answer="Add requirements (Recommended)"
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:53:31Z answer="Add requirements (Recommended)"; run=4664df0d decided_by=operator at=2026-12-19T13:19:18Z answer="Confirm all 15 (Recommended)"
    :stride: E
    :c4_scope: sdd_orchestrator
    :severity: low
@@ -600,12 +628,14 @@ Threats
 
    The conductor checks worker paths only against Stop-zone paths listed in rules.md. Built-in Stop defaults with path equivalents (lockfiles and package manifests, .claude/settings*.json, rules.md, existing decisions.md entries) are not checked unless the project lists them, so a worker can change them unnoticed (THREAT-035). Anchor: ``docs/source/specs/features/ways-of-working.rst:291``. Design review 2 of run 4664df0d (F-004).
 
+   Evidence (post review 1, run 4664df0d): mitigation ``skills/conductor/SKILL.md:132``; covering test ``tests/test_ways_of_working_sdd.py::test_conductor_stop_path_check_builtin_set_lists_every_required_path``; sabotage check in a throwaway worktree: patch ``- `docs/ways-of-working/**`. A match / + A match`` made 2 test(s) fail; real tree clean. Process threat: doc-contract test with sabotage patch.
+
 .. threat:: Brief approval hash includes its own Approved line
    :id: THREAT-SDD-SKILLS-049
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: 4664df0d
-   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:53:31Z answer="Add requirements (Recommended)"
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:53:31Z answer="Add requirements (Recommended)"; run=4664df0d decided_by=operator at=2026-12-19T13:19:18Z answer="Confirm all 15 (Recommended)"
    :stride: T
    :c4_scope: ways_of_working_skill
    :severity: low
@@ -614,12 +644,14 @@ Threats
 
    For a brief the hash covers everything above '## Open questions', which includes the 'Approved:' line itself, so the hash is circular and not reproducible. Implementers may then exclude lines loosely or skip the check, losing the THREAT-037 protection against post-approval brief edits. Anchor: ``docs/source/specs/features/ways-of-working.rst:338``. Design review 2 of run 4664df0d (F-005).
 
+   Evidence (post review 1, run 4664df0d): mitigation ``skills/ways-of-working/SKILL.md:82``; covering test ``tests/test_ways_of_working_skill.py::test_one_liners_match_specified_commands_exactly``; sabotage check in a throwaway worktree: patch ``- sed '/^## Open questions/,$d' <file> | grep -v '^Approved:' | sha256sum / + grep -v '^Approved:' <file> | sha256sum`` made 17 test(s) fail; real tree clean. Process threat: doc-contract test with sabotage patch.
+
 .. threat:: Ways-of-working files outside redact-check scope
    :id: THREAT-SDD-SKILLS-050
-   :status: open
+   :status: noted
    :decided_by: operator
    :run: 4664df0d
-   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:53:31Z answer="Add requirements (Recommended)"
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:53:31Z answer="Add requirements (Recommended)"; run=4664df0d decided_by=operator at=2026-12-19T13:19:18Z answer="Note + follow-up issue (Recommended)"
    :stride: I
    :c4_scope: ways_of_working_skill
    :severity: low
@@ -697,3 +729,47 @@ Threats
    :links: REQ-WAYS-OF-WORKING-010
 
    The built-in Stop path set omits files that change agent behaviour or reach production: CI workflow files, .mcp.json, other .claude/** content (agents, commands, hooks), and CLAUDE.md/AGENTS.md. A worker can change these unnoticed by the conductor if the project did not list them. Anchor: ``docs/source/specs/features/ways-of-working.rst:300``. Design review 3 of run 4664df0d (F-005).
+
+.. threat:: Decision-log checker misses inserted fields and duplicate headings
+   :id: THREAT-SDD-SKILLS-056
+   :status: mitigated
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T13:19:18Z answer="Fix checker, note skill text (Recommended)"; run=4664df0d decided_by=operator at=2026-12-19T13:41:10Z answer="Confirm mitigated (Recommended)"
+   :stride: T/R/E
+   :c4_scope: ways_of_working_skill
+   :severity: med
+   :mitigation: Flag any line added inside an existing entry (only replacements of a removed Reviewed/Status line allowed), fail on duplicate Reviewed/Status fields in one entry, and identify new entries by position rather than heading text (or require unique headings); mirror the wording in the review step of skills/ways-of-working/SKILL.md.
+   :links: REQ-WAYS-OF-WORKING-014, REQ-WAYS-OF-WORKING-015
+
+   THREAT-SDD-SKILLS-046/053 not fully closed: the history checker only inspects removed lines, so inserting a 'Reviewed: agreed' or 'Status: closed' line into an existing Zone: stop entry without removing the old one raises neither failure nor confirmation; and new entries whose heading matches an old one are skipped, so a pre-agreed duplicate-heading Stop entry passes. Anchor: ``tests/test_ways_of_working_log.py:72``. Post-implementation review 1 of run 4664df0d (F-001).
+
+   Evidence (post review 1, run 4664df0d, fix rounds 1-3, issue llm-dsl-95ea): mitigation ``tests/test_ways_of_working_log.py`` check_commit (entry-by-entry comparison, in-place Reviewed/Status only, fail-closed new entries); covering tests ``tests/test_ways_of_working_log.py::test_other_line_inserted_in_existing_entry_fails``, ``::test_stop_entry_pre_agreed_fails``, ``::test_new_stop_entry_bold_zone_pre_agreed_fails``; sabotage per round (disable the added-line, new-stop and non-template failures) made 1, 5 and 5 tests fail; real tree clean. Residual: THREAT-SDD-SKILLS-058.
+
+.. threat:: Ways-of-working commits in /sdd not secret-scanned before gate
+   :id: THREAT-SDD-SKILLS-057
+   :status: noted
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T13:19:18Z answer="Note + follow-up issue (Recommended)"
+   :stride: I
+   :c4_scope: sdd_orchestrator
+   :severity: low
+   :mitigation: In the Zones between gates section, require the work-mode secret scan (or security_gate redact-check on docs/ways-of-working) before every /sdd commit touching docs/ways-of-working/**; on a hit already in history, queue a Stop item (rotate, clean history).
+   :links: REQ-WAYS-OF-WORKING-005, REQ-WAYS-OF-WORKING-010
+
+   THREAT-SDD-SKILLS-050/054 only partly met in /sdd: the orchestrator and conductor append to decisions.md and commit between gates, but only security-review step 11 redact-checks docs/ways-of-working, so earlier commits may already contain a quoted secret that stays in history. Anchor: ``skills/sdd/SKILL.md:237``. Post-implementation review 1 of run 4664df0d (F-002).
+
+.. threat:: Decision-log checker misses non-bullet Markdown field forms
+   :id: THREAT-SDD-SKILLS-058
+   :status: noted
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T13:41:10Z answer="Note + follow-up (Recommended)"
+   :stride: T/E
+   :c4_scope: ways_of_working_skill
+   :severity: low
+   :mitigation: Fail closed per new entry: require exactly one template Zone line, one Status line for stop entries and one Reviewed line; flag any line containing zone/status/reviewed (case-insensitive) that is not a template line; tests for an ordered-list Zone line and a missing Zone line.
+   :links: REQ-WAYS-OF-WORKING-014, REQ-WAYS-OF-WORKING-015
+
+   Residual of THREAT-SDD-SKILLS-056 after fix round 3: the fail-closed check only recognises field lines after stripping -,*,+ bullets and emphasis; field lines in other Markdown forms (ordered list '1. Zone: stop', blockquote, backticks, HTML) are neither stop nor non-template, and a new entry with no recognised Zone line counts as decide, so a pre-agreed Stop entry in such a form passes silently. Anchor: ``tests/test_ways_of_working_log.py:72``. Post-implementation review 1, fix round 3 re-review, run 4664df0d.

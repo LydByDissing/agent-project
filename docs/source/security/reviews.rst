@@ -103,3 +103,12 @@ Run 4664df0d base: ``508b2ec``, confirmed by the operator 2026-12-19 (main HEAD 
      - -
      - 5 (F-001..005, THREAT-SDD-SKILLS-051..055)
      - all 5 noted (operator), fixes to be implemented under REQ-005/010/012/014; 045..050 re-checked; planning may proceed; not reviewed: none
+   * - 4664df0d
+     - post
+     - 1
+     - 508b2ec
+     - 167fb23..ee8234b
+     - c402da3cc5d78919d3f563ea69c4deb567405b9fc8025c1642c812c85cd47caf
+     - docs/source/security/**=accepted .claude-plugin/plugin.json=accepted skills/conductor/SKILL.md=accepted skills/implement/SKILL.md=accepted skills/rules/RULES.md=accepted skills/sdd/SKILL.md=accepted skills/security-review/SKILL.md=accepted skills/ways-of-working/SKILL.md=accepted skills/ways-of-working/examples.md=accepted skills/ways-of-working/templates.md=accepted
+     - 6 (SP-01..02 + 4 re-review, THREAT-SDD-SKILLS-056..058)
+     - 034..049, 056 mitigated (operator confirmed, sabotage evidence); 050..055, 057, 058 noted (follow-ups llm-dsl-7v79, llm-dsl-hzex); fix rounds 3/3; not reviewed: tests/test_ways_of_working_skill.py (28 KB, budget)
