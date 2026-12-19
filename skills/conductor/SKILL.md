@@ -129,9 +129,10 @@ After each job closes, before starting anything that depends on it:
    `go.mod`, `go.sum`, `pom.xml`, `build.gradle*`), `.claude/**` (including
    `settings*.json`, agents, commands, hooks), `.claude-plugin/**`,
    `.mcp.json`, `mcp-servers.json`, `.github/workflows/**`, `CLAUDE.md`,
-   `AGENTS.md`, `docs/ways-of-working/**`. A match is rejected, unless the
-   task's `[out]` lists it AND the approved spec covers it; queue it as a Stop
-   need. Path-less Stop items rely on the worker's `[stop]` report. Log every
+   `AGENTS.md`, `docs/ways-of-working/**`. A match is rejected and queued as a
+   Stop need, unless an exception the operator granted in their own words
+   (REQ-WAYS-OF-WORKING-015: an approved rule or an agreed `Zone: stop` entry)
+   covers that path. Path-less Stop items rely on the worker's `[stop]` report. Log every
    `[stop]` report and rejected path to decisions.md as a `Zone: stop` entry
    (`Status: open`, `Reviewed: pending`, `Brief: <epic id>`).
 

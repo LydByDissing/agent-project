@@ -45,8 +45,10 @@ Never ask what you can look up or safely undo.
   relaxation of a built-in Stop item counts only if the operator named it in
   the `Approved:` answer. Otherwise the default stands.
 - Only the operator grants a Stop exception, in their own words. Record it
-  verbatim in an approved rule or as `Zone: stop` with `Reviewed: agreed
-  ("<verbatim>")`. Never log a Stop action as an assumption or a Decide-and-log
+  verbatim in an approved rule, or by changing an existing pending
+  `Zone: stop` entry to `Reviewed: agreed ("<verbatim>")` right after the
+  operator's own turn; that change is listed at the next gate. A Stop entry is
+  never created already agreed. Never log a Stop action as an assumption or a Decide-and-log
   entry. Never grant yourself one.
 - Name secrets and customer data by location only (`file:line` and type).
   Never write the value in a brief, entry or handover.
@@ -172,12 +174,14 @@ passes, say nothing and go on.
      `Reviewed: pending`.
    - List changed dependency, lockfile and settings files that no entry names.
 2. Scan the brief and decisions.md for secret values. Replace with locations.
-3. Append the handover under `## Handover`, 600 words at most, four sections:
+3. Propose rules (`learn` format) from this block's corrected decisions,
+   rejected proposals and repeated questions. Save only approved ones.
+4. Append the handover under `## Handover`, 600 words at most, four sections:
    1. Done, with evidence for each Done-when item.
    2. Open questions, each with options and a recommendation.
    3. Decisions made for the operator, least certain first.
    4. Not done, and why.
-4. When the operator corrects a decision, mark it `corrected (...)` in the log.
+5. When the operator corrects a decision, mark it `corrected (...)` in the log.
 
 ### learn
 

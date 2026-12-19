@@ -121,9 +121,10 @@ def test_conductor_step_3b_builtin_stop_set_lists_every_required_path():
     assert missing == []
 
 
-def test_conductor_step_3b_stop_check_rejects_unless_out_and_spec_cover_it():
+def test_conductor_step_3b_stop_check_rejects_unless_operator_exception_covers_it():
     c = stop_check_text()
-    assert has(c, r"Stop paths in\s+`docs/ways-of-working/rules\.md`", r"always checked", r"rejected", r"\[out\]` lists it AND the approved spec covers it", r"Stop\s+need")
+    assert has(c, r"Stop paths in\s+`docs/ways-of-working/rules\.md`", r"always checked", r"rejected and queued as a\s+Stop need", r"operator granted in their own words", r"REQ-WAYS-OF-WORKING-015")
+    assert not has(c, r"\[out\]` lists it")
     assert has(c, r"\[stop\]", r"decisions\.md", r"Zone: stop", r"Brief: <epic id>")
 
 
@@ -176,3 +177,19 @@ def test_security_review_step_11_redact_check_paths_include_ways_of_working():
     assert "docs/source/security" in line and "$WOW_PATHS" in line
     assert re.search(r'WOW_PATHS="docs/ways-of-working"', t)
     assert re.search(r'\[ -d docs/ways-of-working \] && WOW_PATHS=', t)
+
+
+def test_sdd_guardrails_check_runs_on_every_resume_and_shows_diff():
+    t = rd("skills", "sdd", "SKILL.md")
+    assert has(t, r"Guardrails check\*\* \(before the docs phase, and on every resume", r"show the diff since the last\s+approval", r"base=` commit")
+
+
+def test_sdd_proposes_rules_at_any_gate_with_a_correction():
+    assert has(rd("skills", "sdd", "SKILL.md"), r"at any gate where the operator corrected\s+a choice, also propose rules")
+
+
+def test_wow_review_proposes_rules_and_exception_is_never_created_agreed():
+    t = rd("skills", "ways-of-working", "SKILL.md")
+    assert has(sect(t, "review"), r"Propose rules \(`learn` format\)", r"Save only approved")
+    assert has(t, r"never created already agreed")
+    assert has(rd("skills", "ways-of-working", "templates.md"), r"Never create an entry already agreed")

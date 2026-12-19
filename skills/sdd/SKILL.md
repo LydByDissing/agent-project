@@ -221,13 +221,16 @@ CURRENT_PHASE=$(bd show $EPIC_ID --json | grep -oP "phase=\K[a-z-]+" | head -1)
 
 Resume from `CURRENT_PHASE`. Do not re-run completed phases.
 
-**Guardrails check** (before the docs phase, and on resume into docs): read the
+**Guardrails check** (before the docs phase, and on every resume, whatever the
+phase): read the
 approval protocol in `${CLAUDE_PLUGIN_ROOT}/skills/ways-of-working/SKILL.md`.
 If `docs/ways-of-working/rules.md` is missing, has no `## Zones` or
 `## Enforcement` section, or has no valid `Approved:` line (one line, last in
 the file, recorded hash equals recomputed hash, quoted answer), run the
 ways-of-working `guardrails` mode inline and wait for the operator's approval
-before any phase advances. If it is valid, say nothing and ask nothing.
+before any phase advances. On a hash mismatch, show the diff since the last
+approval. If it is valid, say nothing and ask nothing. The decisions.md
+integrity check in `/sdd` diffs from the epic's `base=` commit.
 
 ---
 
@@ -432,7 +435,8 @@ Inputs:
 
 Read the arch-review result:
 
-At the arch-review approval gate, also propose rules (`learn` mode format in
+At the arch-review approval gate, and at any gate where the operator corrected
+a choice, also propose rules (`learn` mode format in
 `${CLAUDE_PLUGIN_ROOT}/skills/ways-of-working/SKILL.md`) from this run's
 operator corrections, rejections and repeated questions. Save only the rules
 the operator approves, then re-approve `rules.md` (new `Approved:` line

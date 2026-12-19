@@ -61,8 +61,9 @@ Append to `docs/ways-of-working/decisions.md`. Never rewrite an entry; only the
 ```
 
 A new `Zone: stop` entry always starts `Status: open` and `Reviewed: pending`.
-An exception is `Reviewed: agreed ("<verbatim>")`, written right after the
-operator's own turn.
+An exception is a later change of an existing pending entry to
+`Reviewed: agreed ("<verbatim>")`, written right after the operator's own
+turn and listed at the next gate. Never create an entry already agreed.
 
 ## Rule
 

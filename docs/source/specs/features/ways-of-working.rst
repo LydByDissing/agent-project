@@ -84,7 +84,8 @@ Requirements
        the headings Goal, Why, Done when, Not in scope, When in doubt,
        Assumptions and Open questions, and fits on one page (60 lines of
        content or fewer). The agent then stops until the operator approves,
-       and records the approval in the brief's ``Status:`` line.
+       and records the approval in the brief's ``Approved:`` line
+       (REQ-WAYS-OF-WORKING-012).
    :non_goal: Does not plan tasks in detail or create issues. Does not
        replace the SDD docs phase for work that goes through ``/sdd``.
    :c4_component: ways_of_working_skill
