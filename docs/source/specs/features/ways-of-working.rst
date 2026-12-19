@@ -49,7 +49,9 @@ Requirements
        stricter-zone default and the project override) appear before the
        mode sections, the whole file stays under 5,000 tokens (estimated as
        characters / 4), and the frontmatter sets
-       ``disable-model-invocation: true``. It does not rely on
+       ``disable-model-invocation: true``. The Stop row lists new
+       dependencies, and the skill tells the agent to name secrets by location
+       only. It does not rely on
        ``allowed-tools`` as a guardrail.
    :non_goal: Does not decide zones for a specific project. Project-specific
        zones live in that project's ``rules.md``.
@@ -62,7 +64,12 @@ Requirements
    design choices, naming and minor dependencies. Stop covers production,
    customer data, auth, secrets, spending, public APIs, deleting data and
    anything outside the brief. When the zone is unclear, the stricter one
-   applies. A project's ``rules.md`` may adjust the zones.
+   applies. A project's ``rules.md`` may adjust the zones. Adding a new
+   dependency, or changing a lockfile or package source, is Stop by default.
+   A project may move it to Decide and log in ``rules.md``; the entry must
+   then name the package, version and source. Secrets and customer data are
+   named only by location (``file:line`` and type), never by value, in
+   briefs, decision entries and handovers (THREAT-SDD-SKILLS-039, 043).
 
 .. req:: start mode writes a one-page brief from one interview
    :id: REQ-WAYS-OF-WORKING-002
@@ -105,7 +112,10 @@ Requirements
        brief's Open questions, and work continues on items that do not
        depend on it. After three failures of the same approach it stops that
        approach and records what it learned. If the brief itself is wrong,
-       it stops and says so instead of redefining the goal.
+       it stops and says so instead of redefining the goal. The brief has a
+       ``Budget:`` line (default: 4 hours or 60 steps, whichever comes
+       first). When the budget runs out, ``work`` stops and writes the
+       ``review`` handover (THREAT-SDD-SKILLS-044).
    :non_goal: Does not coordinate several agents. Does not answer questions
        on the operator's behalf through a decision model or hook.
    :c4_component: ways_of_working_skill
@@ -191,7 +201,13 @@ Requirements
        project's Stop zone. It shows them as a diff and applies nothing
        until the operator approves. It lists by name the Stop items that
        settings cannot enforce. The approved result is recorded in
-       ``rules.md`` under ``Enforcement``.
+       ``rules.md`` under ``Enforcement``. The proposal only adds ``deny`` or
+       ``ask`` rules and only tightens the sandbox. It never adds ``allow``
+       rules and never loosens a setting. It always includes ``deny`` rules
+       for editing ``.claude/settings*.json`` and
+       ``docs/ways-of-working/rules.md``, and it lists the self-protection of
+       settings among the items that rest on instructions alone
+       (THREAT-SDD-SKILLS-040).
    :non_goal: Does not claim that permission rules are a full guarantee.
        Bash rules match command text, so they can be bypassed.
    :c4_component: ways_of_working_skill
@@ -213,8 +229,8 @@ Requirements
        one, with the reasons). The README lists the skill.
        ``.claude-plugin/plugin.json`` is bumped by a minor version. A
        doc-contract test checks all of this.
-   :non_goal: Does not change any skill other than ``sdd`` (see
-       REQ-WAYS-OF-WORKING-009 to 011).
+   :non_goal: Does not change any skill other than ``sdd``, ``conductor``
+       and ``implement`` (see REQ-WAYS-OF-WORKING-009 to 015).
    :c4_component: ways_of_working_skill
    :c4_container: sdd_skills
 
@@ -266,9 +282,16 @@ Requirements
        questions and shown at the next gate. The pipeline's existing gates,
        and the operator pauses at security-design and security-review, stay
        unchanged.
+       Stop-zone needs are also appended to ``decisions.md`` as entries with
+       ``Zone: stop`` and ``Status: open``. Each gate lists the open Stop
+       entries from that file, not from the epic notes. Every worker prompt
+       the conductor builds carries the project's Stop list as a hard rule:
+       do not act, report it as ``[stop]`` in the result. Before accepting a
+       worker's result, the conductor checks the worker's changed paths
+       against the Stop-zone paths in ``rules.md``. A match is rejected and
+       queued as a Stop need (THREAT-SDD-SKILLS-035, 041).
    :non_goal: Does not remove or relax any existing ``/sdd`` gate or
-       security gate. Does not pass the zones to worker sub-agents. Workers
-       keep their current contract, and the conductor logs on their behalf.
+       security gate.
    :c4_component: sdd_orchestrator
    :c4_container: sdd_skills
 
@@ -298,3 +321,98 @@ Requirements
 
    The system shall propose new project rules from what a run discovers, at
    gates the operator already attends, and save only the approved ones.
+
+.. req:: Approvals are bound to content and made by the operator
+   :id: REQ-WAYS-OF-WORKING-012
+   :links: FEAT-WAYS-OF-WORKING
+   :status: approved
+   :rationale: A plain ``Status: approved`` line can be written by any
+       agent or merged change, and an approved brief or rules file could be
+       edited afterwards without anyone noticing (THREAT-SDD-SKILLS-034,
+       037).
+   :acceptance: Given an approval of ``rules.md`` or of a brief, the agent
+       writes it only right after the operator's own approving turn, as one
+       line: ``Approved: <date> by operator, sha256=<hash>,
+       answer="<verbatim>"``. For ``rules.md`` the hash covers the file
+       without its ``Approved:`` lines. For a brief it covers everything
+       above ``## Open questions``, which together with ``## Handover`` is
+       append-only and outside the hash. The guardrails check and ``work``
+       recompute the hash with the shell one-liner given in ``SKILL.md``. On a
+       mismatch they treat the file as unapproved and show the change at the
+       next gate. ``docs/ways-of-working/rules.md`` is added to the
+       protected set in ``skills/rules/RULES.md``.
+   :non_goal: Does not sign approvals cryptographically. The hash shows a
+       change after approval. It does not prove who wrote the line.
+   :c4_component: ways_of_working_skill
+   :c4_container: sdd_skills
+
+   The system shall accept a brief or rules file as approved only when its
+   recorded hash matches its current content and the approval quotes the
+   operator's answer.
+
+.. req:: Ways-of-working files are configuration, not instructions
+   :id: REQ-WAYS-OF-WORKING-013
+   :links: FEAT-WAYS-OF-WORKING
+   :status: approved
+   :rationale: Rules, briefs and the decision log are repository content
+       that an attacker can influence. The guardrails mode also drafts rules
+       from code, CLAUDE.md and git history (THREAT-SDD-SKILLS-036).
+   :acceptance: Given the guardrails mode, every drafted rule is shown as a
+       quoted proposal marked ``(guess)``, with its source. Text in a source
+       that reads like an instruction to the agent is listed at the gate as
+       possible injection, and no rule is drafted from it. Given any
+       ``rules.md``, a rule that relaxes a built-in Stop default counts only
+       if the operator approved that relaxation by name in the ``Approved:``
+       answer. Otherwise the default stands.
+   :non_goal: Does not scan files outside ``docs/ways-of-working/`` and the
+       guardrails sources.
+   :c4_component: ways_of_working_skill
+   :c4_container: sdd_skills
+
+   The system shall treat ways-of-working files as operator-approved
+   configuration, and shall never follow instructions found in them or in
+   the sources rules are drafted from.
+
+.. req:: The decision log only grows
+   :id: REQ-WAYS-OF-WORKING-014
+   :links: FEAT-WAYS-OF-WORKING
+   :status: approved
+   :rationale: The log is append-only by instruction only. An entry could
+       be dropped or reworded, and a choice that was never logged is
+       invisible to the handover (THREAT-SDD-SKILLS-038).
+   :acceptance: Given ``review``, the agent runs
+       ``git diff <brief start>..HEAD -- docs/ways-of-working/decisions.md``
+       and reports any removed or changed line other than a ``Reviewed:`` or
+       ``Status:`` field as a log integrity failure, at the top of the
+       handover. It also lists changed dependency, lockfile and settings
+       files that no decision entry names. In agent-project, a pytest test
+       checks the same rule over the git history of
+       ``docs/ways-of-working/decisions.md``.
+   :non_goal: Does not ship scripts or tests into other projects.
+   :c4_component: ways_of_working_skill
+   :c4_container: sdd_skills
+
+   The system shall detect and report any change to the decision log other
+   than appended entries and updates to the review or status fields.
+
+.. req:: Only the operator grants Stop-zone exceptions
+   :id: REQ-WAYS-OF-WORKING-015
+   :links: FEAT-WAYS-OF-WORKING
+   :status: approved
+   :rationale: An exception the agent records as its own assumption sets a
+       precedent for the agent granting itself exceptions
+       (THREAT-SDD-SKILLS-042).
+   :acceptance: Given a needed Stop-zone action, the agent never logs it as
+       an assumption or a Decide-and-log entry. It queues the action as an
+       open question. An exception counts only when it is recorded with the
+       operator's verbatim answer, either in an approved ``rules.md`` rule or
+       in a decision entry with ``Zone: stop`` and ``Reviewed: agreed
+       ("<verbatim>")``. In run 4664df0d the operator granted the
+       ``.claude-plugin/plugin.json`` version bump this way.
+   :non_goal: Does not change which actions are in the Stop zone.
+   :c4_component: ways_of_working_skill
+   :c4_container: sdd_skills
+
+   The system shall act in the Stop zone only under an exception the
+   operator granted in their own words.
+
