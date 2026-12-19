@@ -27,5 +27,7 @@ Budget: 1 hour or 20 steps, whichever comes first
 Approved: 2026-12-19 by operator, sha256=f13df0135c031074b3545013f12eafda7b688b936d798ec6857a2f123f9b9494, answer="Approve brief"
 
 ## Open questions
+- Q1 (Stop: outside the brief, `src/`): AC6 schema resilience really fails. `security-check status preserved` is FAIL (`tests/test_validation.py:272`, parser `src/dsl_parser.py` or `SIMULATED_RESPONSES["t2"]` in `src/harness.py`). It was hidden by the return value. Options: (a) fix the parser or the fixture in a new brief, (b) mark the test `xfail(strict=True)` with a bd issue, (c) leave it red. Recommendation: (b) now plus a bd issue, then (a).
+- Q2 (Stop: protected set, `pytest.ini`): make `PytestReturnNotNoneWarning` an error (`filterwarnings = error::pytest.PytestReturnNotNoneWarning`) so the pattern cannot return. Options: approve the pytest config edit / skip. Recommendation: approve.
 
 ## Handover

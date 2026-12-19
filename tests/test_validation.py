@@ -95,7 +95,7 @@ def count_tokens(text):
     return len(enc.encode(text))
 
 
-def test_round_trip_fidelity():
+def check_round_trip_fidelity():
     """AC1: DSL messages survive parse -> serialize round-trip."""
     print("\n=== AC1: Round-Trip Fidelity ===")
     all_pass = True
@@ -127,7 +127,7 @@ def test_round_trip_fidelity():
     return all_pass
 
 
-def test_token_savings():
+def check_token_savings():
     """AC2: Overall DSL token usage is less than NL baseline.
 
     Note: Per-message 50% savings is unrealistic for small messages
@@ -167,7 +167,7 @@ def test_token_savings():
     return passed
 
 
-def test_composability():
+def check_composability():
     """AC3: context-ref allows referencing without re-sending data."""
     print("\n=== AC3: Composability (context-ref) ===")
 
@@ -197,7 +197,7 @@ def test_composability():
     return all_pass
 
 
-def test_aggregation():
+def check_aggregation():
     """AC4: 3 subagent results -> 1 coherent NL summary."""
     print("\n=== AC4: Aggregation ===")
 
@@ -227,7 +227,7 @@ def test_aggregation():
     return all_pass
 
 
-def test_determinism():
+def check_determinism():
     """AC5: Same data -> same DSL output every time."""
     print("\n=== AC5: Determinism ===")
 
@@ -255,7 +255,7 @@ def test_determinism():
     return all_pass
 
 
-def test_schema_resilience():
+def check_schema_resilience():
     """AC6: Unknown fields (schema drift) are preserved."""
     print("\n=== AC6: Schema Resilience (Unknown Fields) ===")
 
@@ -286,7 +286,7 @@ def test_schema_resilience():
     return all_pass
 
 
-def test_process_declaration():
+def check_process_declaration():
     """AC7: Entire topology expressible in one process definition file."""
     print("\n=== AC7: Process Declaration ===")
 
@@ -318,7 +318,7 @@ def test_process_declaration():
     return all_pass
 
 
-def test_end_to_end():
+def check_end_to_end():
     """Full end-to-end run of the validation testcase."""
     print("\n=== End-to-End Run ===")
 
@@ -388,6 +388,31 @@ def print_token_report():
     print(f"  NL baseline (M1-M7): ~{total_nl + 100} tokens (est.)")
 
 
+def test_round_trip_fidelity():
+    assert check_round_trip_fidelity()
+
+def test_token_savings():
+    assert check_token_savings()
+
+def test_composability():
+    assert check_composability()
+
+def test_aggregation():
+    assert check_aggregation()
+
+def test_determinism():
+    assert check_determinism()
+
+def test_schema_resilience():
+    assert check_schema_resilience()
+
+def test_process_declaration():
+    assert check_process_declaration()
+
+def test_end_to_end():
+    assert check_end_to_end()
+
+
 def main():
     print("=" * 60)
     print("LLM-DSL PoC - Validation Testcase Runner")
@@ -395,15 +420,15 @@ def main():
 
     results = {}
 
-    results["AC1: Round-trip fidelity"] = test_round_trip_fidelity()
-    results["AC2: Token savings"] = test_token_savings()
-    results["AC3: Composability"] = test_composability()
-    results["AC4: Aggregation"] = test_aggregation()
-    results["AC5: Determinism"] = test_determinism()
-    results["AC6: Schema resilience"] = test_schema_resilience()
-    results["AC7: Process declaration"] = test_process_declaration()
+    results["AC1: Round-trip fidelity"] = check_round_trip_fidelity()
+    results["AC2: Token savings"] = check_token_savings()
+    results["AC3: Composability"] = check_composability()
+    results["AC4: Aggregation"] = check_aggregation()
+    results["AC5: Determinism"] = check_determinism()
+    results["AC6: Schema resilience"] = check_schema_resilience()
+    results["AC7: Process declaration"] = check_process_declaration()
 
-    test_end_to_end()
+    check_end_to_end()
     print_token_report()
 
     print("\n" + "=" * 60)
