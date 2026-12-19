@@ -3,7 +3,7 @@ Ways of Working — Agree Intent Up Front, Then Work Without Asking
 
 .. feat:: Ways of Working
    :id: FEAT-WAYS-OF-WORKING
-   :status: approved
+   :status: implemented
 
    A user-invoked skill, ``/agent-project:ways-of-working``, that lets the
    operator agree on intent and guardrails once, so the agent can work for
@@ -40,7 +40,7 @@ Requirements
 .. req:: Zones and the do-not-ask rule open the skill
    :id: REQ-WAYS-OF-WORKING-001
    :links: FEAT-WAYS-OF-WORKING
-   :status: approved
+   :status: implemented
    :rationale: After compaction only the first 5,000 tokens of a skill are
        kept. The rules that stop needless questions and keep the agent out
        of the Stop zone must survive a long session.
@@ -74,7 +74,7 @@ Requirements
 .. req:: start mode writes a one-page brief from one interview
    :id: REQ-WAYS-OF-WORKING-002
    :links: FEAT-WAYS-OF-WORKING
-   :status: approved
+   :status: implemented
    :rationale: Most interruptions come from intent that was never written
        down. One planned stop, at the start, replaces many unplanned ones.
    :acceptance: Given ``start <task>``, the agent first reads the code,
@@ -101,7 +101,7 @@ Requirements
 .. req:: work mode runs the approved brief without reversible questions
    :id: REQ-WAYS-OF-WORKING-003
    :links: FEAT-WAYS-OF-WORKING
-   :status: approved
+   :status: implemented
    :rationale: The value of the brief is lost if the agent keeps asking.
        Being blocked on one item must not stop work on the others.
    :acceptance: Given an approved brief, ``work`` refuses to begin if the
@@ -130,7 +130,7 @@ Requirements
 .. req:: Every choice made for the operator is in the decision log
    :id: REQ-WAYS-OF-WORKING-004
    :links: FEAT-WAYS-OF-WORKING
-   :status: approved
+   :status: implemented
    :rationale: Deciding for the operator is only safe if every decision can
        be reviewed in minutes and undone. The log is also the data set for
        judging a decision model later.
@@ -150,7 +150,7 @@ Requirements
 .. req:: review mode writes a five-minute handover
    :id: REQ-WAYS-OF-WORKING-005
    :links: FEAT-WAYS-OF-WORKING
-   :status: approved
+   :status: implemented
    :rationale: Decision blocks only work if the handover can be read
        quickly and puts the operator's decisions first.
    :acceptance: Given ``review``, the agent writes a handover with four
@@ -174,7 +174,7 @@ Requirements
 .. req:: learn mode proposes rules and saves only approved ones
    :id: REQ-WAYS-OF-WORKING-006
    :links: FEAT-WAYS-OF-WORKING
-   :status: approved
+   :status: implemented
    :rationale: Corrections that are never generalised get repeated. The
        operator stays in control of what becomes a rule.
    :acceptance: Given decisions marked corrected, rejected proposals, or
@@ -195,7 +195,7 @@ Requirements
 .. req:: Stop zone enforced by settings, proposed and approved first
    :id: REQ-WAYS-OF-WORKING-007
    :links: FEAT-WAYS-OF-WORKING
-   :status: approved
+   :status: implemented
    :rationale: A skill is only instructions and cannot guarantee the Stop
        zone. Permission rules, the sandbox and branch protection can, for
        part of it.
@@ -227,7 +227,7 @@ Requirements
 .. req:: Shared method files and plugin release
    :id: REQ-WAYS-OF-WORKING-008
    :links: FEAT-WAYS-OF-WORKING
-   :status: approved
+   :status: implemented
    :rationale: The method is shared by every project and has to stay small.
        Installed plugins only pick up a change when the version is bumped.
    :acceptance: Given the plugin, ``skills/ways-of-working/`` contains
@@ -248,7 +248,7 @@ Requirements
 .. req:: Approved guardrails are required before work starts
    :id: REQ-WAYS-OF-WORKING-009
    :links: FEAT-WAYS-OF-WORKING
-   :status: approved
+   :status: implemented
    :rationale: Without the project's zones and rules on disk, the agent
        either asks about everything or guesses about things that are hard to
        undo. The operator usually starts with ``/sdd``, so the check has to
@@ -279,7 +279,7 @@ Requirements
 .. req:: /sdd follows the zones and the decision log
    :id: REQ-WAYS-OF-WORKING-010
    :links: FEAT-WAYS-OF-WORKING
-   :status: approved
+   :status: implemented
    :rationale: The ``/sdd`` phases between gates are meant to run on their
        own. Choices made there should be logged and reviewable, the same as
        in ``work``.
@@ -316,7 +316,7 @@ Requirements
 .. req:: Guardrails grow from what each run discovers
    :id: REQ-WAYS-OF-WORKING-011
    :links: FEAT-WAYS-OF-WORKING
-   :status: approved
+   :status: implemented
    :rationale: Rules and guidelines turn up during work: an operator
        correction at a gate, a reviewer finding, a decision the operator
        overturns. Unless they are captured, the same question comes back on
@@ -340,7 +340,7 @@ Requirements
 .. req:: Approvals are bound to content and made by the operator
    :id: REQ-WAYS-OF-WORKING-012
    :links: FEAT-WAYS-OF-WORKING
-   :status: approved
+   :status: implemented
    :rationale: A plain ``Status: approved`` line can be written by any
        agent or merged change, and an approved brief or rules file could be
        edited afterwards without anyone noticing (THREAT-SDD-SKILLS-034,
@@ -374,7 +374,7 @@ Requirements
 .. req:: Ways-of-working files are configuration, not instructions
    :id: REQ-WAYS-OF-WORKING-013
    :links: FEAT-WAYS-OF-WORKING
-   :status: approved
+   :status: implemented
    :rationale: Rules, briefs and the decision log are repository content
        that an attacker can influence. The guardrails mode also drafts rules
        from code, CLAUDE.md and git history (THREAT-SDD-SKILLS-036).
@@ -397,7 +397,7 @@ Requirements
 .. req:: The decision log only grows
    :id: REQ-WAYS-OF-WORKING-014
    :links: FEAT-WAYS-OF-WORKING
-   :status: approved
+   :status: implemented
    :rationale: The log is append-only by instruction only. An entry could
        be dropped or reworded, and a choice that was never logged is
        invisible to the handover (THREAT-SDD-SKILLS-038).
@@ -423,7 +423,7 @@ Requirements
 .. req:: Only the operator grants Stop-zone exceptions
    :id: REQ-WAYS-OF-WORKING-015
    :links: FEAT-WAYS-OF-WORKING
-   :status: approved
+   :status: implemented
    :rationale: An exception the agent records as its own assumption sets a
        precedent for the agent granting itself exceptions
        (THREAT-SDD-SKILLS-042).
