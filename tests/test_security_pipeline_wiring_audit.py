@@ -253,10 +253,14 @@ def test_sdd_defers_limits_to_security_review():
 
 # ---- RULES / protected set ----
 
+# Documented extra: the ways-of-working rules file is protected (REQ-WAYS-OF-WORKING-012).
+WAYS_OF_WORKING_PROTECTED_EXTRA = "docs/ways-of-working/rules.md"
+
+
 def test_rules_protected_set_equals_spec_list():
     real = set(lib.protected_set(ROOT))
     assert set(SPEC_PROTECTED) <= real
-    extra = real - set(SPEC_PROTECTED) - {"tests/test_security_gate*.py", "tests/test_*append_only*.py"}
+    extra = real - set(SPEC_PROTECTED) - {"tests/test_security_gate*.py", "tests/test_*append_only*.py", WAYS_OF_WORKING_PROTECTED_EXTRA}
     assert extra == set(), f"undocumented extras: {extra}"
 
 

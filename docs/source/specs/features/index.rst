@@ -9,3 +9,4 @@ Features
    tracer-bullets
    operator-edu
    security-review
+   ways-of-working

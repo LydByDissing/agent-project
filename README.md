@@ -34,10 +34,21 @@ complete.
 | `implement` | conductor | Coder, tester, and reviewer worker behavior |
 | `arch-review` | sdd | Test quality sensors, REQ coverage, C4 boundary, ADR compliance |
 | `security-review` | sdd | Threat analysis of the design and of the code, operator decisions, review records |
+| `ways-of-working` | user or sdd | Guardrails, briefed autonomous work, review handover and learning from corrections, in five modes |
 
 `skills/rules/RULES.md`, `skills/rules/TESTING.md`, and
 `skills/rules/CODEGRAPH.md` are shared references read by the agent skills —
 not user-invokable.
+
+## Ways of working
+
+`/agent-project:ways-of-working` has five modes: `guardrails` (agree zones and
+rules with the operator), `start` (write and approve a brief), `work` (act
+within the brief and log decisions), `review` (handover with log integrity
+check) and `learn` (turn corrections into rules). Per-project state lives in
+`docs/ways-of-working/`: `rules.md` (approved guardrails), `decisions.md`
+(append-only decision log) and `briefs/`. `/sdd` requires approved guardrails
+before it starts the pipeline.
 
 ## Security review
 

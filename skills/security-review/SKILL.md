@@ -522,7 +522,8 @@ AskUserQuestion. Without a yes, do not commit.
    ```bash
    COMMIT_MSG_FILE=$(mktemp)        # write the commit message (format below) into it
    SECURITY_BLOCK_FILE=$(mktemp)    # write the [security] block text (step 12) into it
-   python3 "$GATE" redact-check --paths docs/source/security --feature "$FEAT_ID" --run "$RUN_ID" --text-file "$COMMIT_MSG_FILE" "$SECURITY_BLOCK_FILE"
+   WOW_PATHS=""; [ -d docs/ways-of-working ] && WOW_PATHS="docs/ways-of-working"
+   python3 "$GATE" redact-check --paths docs/source/security $WOW_PATHS --feature "$FEAT_ID" --run "$RUN_ID" --text-file "$COMMIT_MSG_FILE" "$SECURITY_BLOCK_FILE"
    python3 "$GATE" append-only --run "$RUN_ID" --working-tree
    ```
 

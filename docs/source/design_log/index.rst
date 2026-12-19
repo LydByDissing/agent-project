@@ -24,3 +24,6 @@ context. It exists so the rationale behind decisions is never lost.
    FEAT-TRACER-BULLETS-70c554d6-reset1
    FEAT-OPERATOR-EDU-8bdf8823
    FEAT-SECURITY-REVIEW-87708f1a
+   FEAT-WAYS-OF-WORKING-4664df0d
+   FEAT-WAYS-OF-WORKING-4664df0d-reset1
+   FEAT-WAYS-OF-WORKING-4664df0d-reset2

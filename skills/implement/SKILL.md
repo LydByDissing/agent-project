@@ -83,6 +83,11 @@ DSL
 )"
 ```
 
+Stop rule: if the task needs a Stop-zone action (new dependency, lockfile,
+settings, `.claude/**`, CI workflow, secrets, auth, deleting data, or anything
+on the prompt's Stop list), do not act. Add `[stop]<what and why>[/stop]` to
+the `[result]` block and finish the rest of the task.
+
 ### 7. Close
 
 ```bash
@@ -262,3 +267,4 @@ is incremented.
 - Tests MUST pass before writing `s=ok`
 - `[origin]` headers are mandatory on source and test files
 - Missing requirement → `[new-req]`, not a workaround
+- Stop-zone need (see conductor's Stop rule) → do not act; report `[stop]...[/stop]` in the result

@@ -1,4 +1,4 @@
-<!-- [origin ref=llm-dsl-gu1y.11 req=REQ-OPERATOR-EDU-010 c4=sdd_skills/conductor]
+<!-- [origin ref=llm-dsl-gu1y.11,llm-dsl-c6zb req=REQ-OPERATOR-EDU-010,REQ-WAYS-OF-WORKING-009,REQ-WAYS-OF-WORKING-010,REQ-WAYS-OF-WORKING-012 c4=sdd_skills/conductor]
   [intent]Wave-based conductor prompt: spawns worker sub-agents in dependency order, reports wave and job status to the Learn App via scripts/learn_now.py, and returns the synthesis block.[/intent]
 [/origin] -->
 
@@ -121,6 +121,21 @@ After each job closes, before starting anything that depends on it:
    a constant that happens to satisfy the assertion. A suite can be entirely
    green and verify nothing.
 
+4. **Stop-path check.** Compare the changed paths (from the diff) with the
+   Stop paths in `docs/ways-of-working/rules.md` `## Zones`, plus this built-in
+   set, always checked: dependency manifests and lockfiles (`package.json`,
+   `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `pyproject.toml`,
+   `poetry.lock`, `uv.lock`, `requirements*.txt`, `Cargo.toml`, `Cargo.lock`,
+   `go.mod`, `go.sum`, `pom.xml`, `build.gradle*`), `.claude/**` (including
+   `settings*.json`, agents, commands, hooks), `.claude-plugin/**`,
+   `.mcp.json`, `mcp-servers.json`, `.github/workflows/**`, `CLAUDE.md`,
+   `AGENTS.md`, `docs/ways-of-working/**`. A match is rejected and queued as a
+   Stop need, unless an exception the operator granted in their own words
+   (REQ-WAYS-OF-WORKING-015: an approved rule or an agreed `Zone: stop` entry)
+   covers that path. Path-less Stop items rely on the worker's `[stop]` report. Log every
+   `[stop]` report and rejected path to decisions.md as a `Zone: stop` entry
+   (`Status: open`, `Reviewed: pending`, `Brief: <epic id>`).
+
 If verification contradicts the report, reopen the issue, record what you found,
 and treat the job as unfinished regardless of what it claimed.
 
@@ -220,6 +235,12 @@ Run all shell commands from this directory.
 
 6. Verify acceptance criterion is met before writing result.
 
+   Stop rule: the Stop list for this project is: <Stop list from rules.md
+   Zones, plus new dependencies, lockfiles, settings, .claude/**, CI
+   workflows, secrets, auth, deleting data>. Do not act on any of it. Report
+   it in the result as [stop]<what you needed and why>[/stop] and continue
+   with the rest of your task.
+
 7. Write result:
    bd update <bd_id> --append-notes "$(cat <<'DSL'
    [result id=<task_id> s=ok|partial|fail|blocked]
@@ -228,6 +249,7 @@ Run all shell commands from this directory.
    [verdict approve|request-changes|block]
    [note sev=crit|major|minor|info at=<file>:<line>]<text>[/note]
    [new-req]<description>[/new-req]
+   [stop]<Stop-zone need, not acted on>[/stop]
    [/result]
    DSL
    )"

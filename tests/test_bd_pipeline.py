@@ -66,7 +66,6 @@ def test_formula_cook_and_pour():
         deps = info.get("raw", {}).get("depends_on", []) if info.get("raw") else []
         print(f"    {sid}: {title}")
 
-    return mol_id, step_ids
 
 
 def test_dependency_ordering():

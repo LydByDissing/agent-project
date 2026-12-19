@@ -1,4 +1,4 @@
-# [origin ref=llm-dsl-l3a,llm-dsl-0p1,llm-dsl-2zv1.13 req=REQ-TRACER-BULLETS-001,REQ-TRACER-BULLETS-002,REQ-TRACER-BULLETS-003,REQ-TRACER-BULLETS-004,REQ-SECURITY-REVIEW-006,REQ-SECURITY-REVIEW-003 c4=sdd_skills/plan_skill]
+# [origin ref=llm-dsl-l3a,llm-dsl-0p1,llm-dsl-2zv1.13,llm-dsl-c6zb req=REQ-TRACER-BULLETS-001,REQ-TRACER-BULLETS-002,REQ-TRACER-BULLETS-003,REQ-TRACER-BULLETS-004,REQ-SECURITY-REVIEW-006,REQ-SECURITY-REVIEW-003,REQ-WAYS-OF-WORKING-009,REQ-WAYS-OF-WORKING-010,REQ-WAYS-OF-WORKING-011 c4=sdd_skills/plan_skill]
 #   [intent]Shared reference documentation for DSL format, code style, model selection, and testing rules across all SDD pipeline roles[/intent]
 # [/origin]
 
@@ -80,6 +80,7 @@ glob per backticked token, nothing else in this section may use backticks.
 - `skills/**`
 - `.claude/**`
 - `docs/source/security/**`
+- `docs/ways-of-working/rules.md`
 
 Changing this section is itself a change under the skills tree, so it is covered.
 
@@ -279,6 +280,7 @@ tasks depend on. Prefactor tasks appear first in exec block ordering.
 [verdict approve|request-changes|block]
 [note sev=crit|major|minor|info at=<file>:<line>]<text>[/note]
 [new-req]<description of newly discovered requirement>[/new-req]
+[stop]<Stop-zone need the worker did not act on>[/stop]
 [/result]
 ```
 

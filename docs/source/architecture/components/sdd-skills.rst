@@ -1,7 +1,7 @@
 SDD Skills — Components
 =======================
 
-The SDD Skills container contains eight components. Each maps to a
+The SDD Skills container contains nine components. Each maps to a
 ``skills/<name>/SKILL.md`` that an LLM agent reads before acting.
 
 .. image:: ../diagrams/components_sdd_skills.svg
@@ -32,6 +32,10 @@ orchestrator is stateless between invocations.
 - Invocation routing: ``/sdd #N`` triggers GitHub Bridge fetch before docs;
   ``/sdd FEAT-XXX`` resumes from the current phase.
 - Reset loop and escalation (surface pattern to user after 3+ resets).
+- The guardrails check at Setup (FEAT-WAYS-OF-WORKING): no docs phase until
+  the project's ``docs/ways-of-working/rules.md`` is approved. Applying the
+  zones between gates, logging Decide-and-log choices to ``decisions.md``,
+  and proposing rules at the arch-review gate.
 
 **Does NOT**:
 
@@ -178,6 +182,10 @@ Each wave is a set of jobs with no unresolved dependencies.
 - ``.sdd/now.json`` (wave and job status), plus starting and opening the
   Learn App on the first wave of a run, unless ``SDD_LEARN=off``. It never
   waits on the Learn App (FEAT-OPERATOR-EDU).
+- The Stop rule in every worker prompt and the Stop-path check of each
+  worker's changes (built-in paths plus the project's ``rules.md``). Logs
+  ``[stop]`` reports and rejected paths to ``docs/ways-of-working/decisions.md``
+  as ``Zone: stop`` entries (FEAT-WAYS-OF-WORKING, REQ-WAYS-OF-WORKING-010).
 
 **Does NOT**:
 
@@ -272,3 +280,44 @@ before closing the epic.
   content it reviews.
 - Publish secret values or exploit steps, or post findings to GitHub.
 - Run scanners or audit dependencies.
+
+---
+
+Ways of Working (``ways_of_working_skill``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**Responsibility**: A user-invoked method for working long stretches without
+small questions (FEAT-WAYS-OF-WORKING). ``guardrails`` drafts the
+project's rules, Stop zone and enforcement, and gets them approved. ``start`` writes a one-page brief
+from one interview. ``work`` carries the approved brief out inside three
+zones (Free, Decide and log, Stop). ``review`` writes the end-of-block
+handover. ``learn`` turns corrections into proposed rules.
+
+**Patterns**: Plain Markdown, no scripts. The shared method is
+``skills/ways-of-working/SKILL.md`` (zones and the do-not-ask rule first, so
+they survive compaction), with ``templates.md`` and ``examples.md``
+referenced from it. Per-project state is plain files in the project's
+``docs/ways-of-working/``. The brief on disk, not the conversation, is the
+source of truth, and ``work`` re-reads it before each step.
+``disable-model-invocation: true``, so it runs only when the operator calls
+it.
+
+**Owns**:
+
+- ``<project>/docs/ways-of-working/briefs/<date>-<slug>.md``: brief, open
+  questions and handovers.
+- ``<project>/docs/ways-of-working/decisions.md``: append-only decision log.
+  Only the Reviewed field of an entry changes.
+- ``<project>/docs/ways-of-working/rules.md``: approved project rules,
+  zone adjustments and the approved Enforcement section.
+
+**Does NOT**:
+
+- Drive the ``/sdd`` pipeline. ``/sdd`` reads its files: the guardrails check
+  at Setup, zones and decision log between gates, rule proposals at the
+  arch-review gate. It does not call other skills.
+- Answer questions for the operator (no decision model, no hooks).
+- Run or coordinate several agents.
+- Apply settings, permission rules or branch protection without the
+  operator's approval.
+- Save a rule the operator has not approved.
