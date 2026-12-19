@@ -94,3 +94,12 @@ Run 4664df0d base: ``508b2ec``, confirmed by the operator 2026-12-19 (main HEAD 
      - -
      - 6 (F-001..006, THREAT-SDD-SKILLS-045..050)
      - all 6 add requirement (operator); 034..044 re-checked; reset 2; not reviewed: none
+   * - 4664df0d
+     - design
+     - 3
+     - 508b2ec
+     - 42d06a7..167fb23
+     - b2907baf6883e12e97e14687dbde4339c135124250d48acfc9400155a1d22dca
+     - -
+     - 5 (F-001..005, THREAT-SDD-SKILLS-051..055)
+     - all 5 noted (operator), fixes to be implemented under REQ-005/010/012/014; 045..050 re-checked; planning may proceed; not reviewed: none

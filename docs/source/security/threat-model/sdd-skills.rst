@@ -627,3 +627,73 @@ Threats
    :links: REQ-WAYS-OF-WORKING-001, REQ-WAYS-OF-WORKING-005
 
    THREAT-043 is covered only by an instruction to name secrets by location; the second half of its mitigation, adding docs/ways-of-working/** to the redact-check scope before /sdd gate commits, has no requirement, so a quoted secret in a brief, decision or handover can still be committed and pushed. Anchor: ``docs/source/specs/features/ways-of-working.rst:71``. Design review 2 of run 4664df0d (F-006).
+
+.. threat:: Extra Approved lines in rules.md keep the hash valid
+   :id: THREAT-SDD-SKILLS-051
+   :status: noted
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:56:49Z answer="Note + implement fixes (Recommended)"
+   :stride: T/S/E
+   :c4_scope: ways_of_working_skill
+   :severity: med
+   :mitigation: Require exactly one 'Approved:' line at a fixed position (e.g. last line); the check fails on more than one or a misplaced line; re-approval replaces it; REQ-013 reads only that single line; doc-contract test asserts this.
+   :links: REQ-WAYS-OF-WORKING-012, REQ-WAYS-OF-WORKING-013, REQ-WAYS-OF-WORKING-009
+
+   The rules.md hash strips every line starting with 'Approved:'; nothing limits their number, so a later-appended 'Approved:' line with a fabricated answer keeps the hash matching. REQ-013 honours a Stop relaxation named in the Approved answer, so an agent or merged change can self-approve a relaxation undetected. Anchor: ``docs/source/specs/features/ways-of-working.rst:357``. Design review 3 of run 4664df0d (F-001).
+
+.. threat:: Moved Open questions heading shrinks the brief hash
+   :id: THREAT-SDD-SKILLS-052
+   :status: noted
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:56:49Z answer="Note + implement fixes (Recommended)"
+   :stride: T
+   :c4_scope: ways_of_working_skill
+   :severity: low
+   :mitigation: Before hashing, validate structure: exactly one '## Open questions' heading, and all required headings plus the Budget: line appear above it in order; fail closed otherwise; cover in the doc-contract test.
+   :links: REQ-WAYS-OF-WORKING-012, REQ-WAYS-OF-WORKING-003
+
+   The brief one-liner deletes from the first '## Open questions' line on. Inserting that heading higher up after approval removes sections below it (Not in scope, When in doubt, Budget) from the hash, so they can be edited with the hash still matching, defeating THREAT-037 protection. Anchor: ``docs/source/specs/features/ways-of-working.rst:356``. Design review 3 of run 4664df0d (F-002).
+
+.. threat:: Stop entry appended already agreed
+   :id: THREAT-SDD-SKILLS-053
+   :status: noted
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:56:49Z answer="Note + implement fixes (Recommended)"
+   :stride: S/E/R
+   :c4_scope: ways_of_working_skill
+   :severity: med
+   :mitigation: New Stop entries must be appended with Status: open and Reviewed: pending; the integrity check flags any other initial values; an agreed value counts only when written right after the operator's own turn and confirmed at a gate; list these at the next gate.
+   :links: REQ-WAYS-OF-WORKING-014, REQ-WAYS-OF-WORKING-015, REQ-WAYS-OF-WORKING-010
+
+   REQ-014 only flags changes to Reviewed/Status of existing Stop entries; a newly appended entry with 'Zone: stop' and 'Reviewed: agreed ("...")' already filled (or Status not open) is a plain append and passes integrity, and REQ-015 then honours it as an operator exception, so the self-granted exception of THREAT-046/042 remains. Anchor: ``docs/source/specs/features/ways-of-working.rst:433``. Design review 3 of run 4664df0d (F-003).
+
+.. threat:: Secrets committed by work before review scans
+   :id: THREAT-SDD-SKILLS-054
+   :status: noted
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:56:49Z answer="Note + implement fixes (Recommended)"
+   :stride: I
+   :c4_scope: ways_of_working_skill
+   :severity: low
+   :mitigation: Run the same scan before every commit touching docs/ways-of-working/** in work mode; if a secret already reached history, treat it as a Stop item (rotate, history clean-up) rather than overwrite silently.
+   :links: REQ-WAYS-OF-WORKING-005, REQ-WAYS-OF-WORKING-003, REQ-WAYS-OF-WORKING-001
+
+   The secret scan runs only in review before its commit, but work commits in small steps, so a secret quoted in decisions.md or the brief may already be committed; replacing it later leaves the value in git history, which can be pushed. Anchor: ``docs/source/specs/features/ways-of-working.rst:160``. Design review 3 of run 4664df0d (F-004).
+
+.. threat:: Built-in Stop paths miss CI, MCP and agent instruction files
+   :id: THREAT-SDD-SKILLS-055
+   :status: noted
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:56:49Z answer="Note + implement fixes (Recommended)"
+   :stride: E/T
+   :c4_scope: sdd_orchestrator
+   :severity: low
+   :mitigation: Add CI workflow files, .mcp.json, .claude/** and the agent instruction files (CLAUDE.md, AGENTS.md) to the built-in set, or state explicitly they rely on rules.md and the worker [stop] report only.
+   :links: REQ-WAYS-OF-WORKING-010
+
+   The built-in Stop path set omits files that change agent behaviour or reach production: CI workflow files, .mcp.json, other .claude/** content (agents, commands, hooks), and CLAUDE.md/AGENTS.md. A worker can change these unnoticed by the conductor if the project did not list them. Anchor: ``docs/source/specs/features/ways-of-working.rst:300``. Design review 3 of run 4664df0d (F-005).
