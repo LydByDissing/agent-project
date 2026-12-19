@@ -279,8 +279,8 @@ before closing the epic.
 
 ---
 
-Ways of Working
-~~~~~~~~~~~~~~~
+Ways of Working (``ways_of_working_skill``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 **Responsibility**: A user-invoked method for working long stretches without
 small questions (FEAT-WAYS-OF-WORKING). ``guardrails`` drafts the
