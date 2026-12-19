@@ -32,3 +32,9 @@ Thumbs.db
 .idea/
 .vscode/
 .sdd/
+
+# Secrets and local decision-model data (FEAT-DECISION-MODEL)
+.env
+docs/ways-of-working/scores.jsonl
+docs/ways-of-working/decider.log
+docs/ways-of-working/.decider-state
