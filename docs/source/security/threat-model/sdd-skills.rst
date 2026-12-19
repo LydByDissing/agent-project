@@ -887,3 +887,45 @@ Threats
    :links: REQ-DECISION-MODEL-001, REQ-DECISION-MODEL-002
 
    Entry IDs are agent-written and unchecked: the first new entry is 2026-12-19-07 followed by -04, -05, -06; duplicate or clashing IDs (with position-derived IDs of older entries) make scores, reviews and evaluation point at the wrong entry. Anchor: ``docs/ways-of-working/decisions.md:38``. Design review 1 of run d356a05c (F-008).
+
+.. threat:: Repo-chosen loopback port receives the decision-model token
+   :id: THREAT-SDD-SKILLS-067
+   :status: open
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T16:21:11Z answer="Add requirements (Recommended)"
+   :stride: S/I
+   :c4_scope: decision_scorer
+   :severity: med
+   :mitigation: Bind the token to an operator-owned host:port kept next to the token (env or .env), refuse a decider.json port that does not match, and test a mismatched port.
+   :links: REQ-DECISION-MODEL-005, REQ-DECISION-MODEL-008
+
+   THREAT-SDD-SKILLS-059 only partly closed: the port still comes from repo-controlled decider.json and a global WOW_DECIDER_TOKEN opts in every repo with decider.json, so a cloned or merged decider.json can send the Bearer token and entry text to any loopback port (SSH or kubectl port-forward, local proxy), reaching another service and possibly leaving the machine. Anchor: ``docs/source/specs/features/decision-model.rst:139``. Design review 2 of run d356a05c (F-001).
+
+.. threat:: Unscorable entries make every tool call re-run scoring
+   :id: THREAT-SDD-SKILLS-068
+   :status: open
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T16:21:11Z answer="Add requirements (Recommended)"
+   :stride: D
+   :c4_scope: decision_scorer
+   :severity: low
+   :mitigation: Save the hash once every pending entry is scored or permanently skipped (recorded); back off after a failure using a state timestamp; log at most one line per failure kind per hash; keep the per-run cap within the timeout.
+   :links: REQ-DECISION-MODEL-001, REQ-DECISION-MODEL-002, REQ-DECISION-MODEL-003
+
+   The last-seen hash is saved only after every pending entry is scored; an entry that can never be scored (ambiguous ID, model down, always over the timeout) keeps it unsaved, so every Edit, Write and Bash call starts a scoring run and, while the model is down, adds a decider.log line, growing load and log without limit. Anchor: ``docs/source/specs/features/decision-model.rst:76``. Design review 2 of run d356a05c (F-002).
+
+.. threat:: Delimiter breakout and unspecified handling of flagged entries
+   :id: THREAT-SDD-SKILLS-069
+   :status: open
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T16:21:11Z answer="Add requirements (Recommended)"
+   :stride: T
+   :c4_scope: decision_scorer
+   :severity: low
+   :mitigation: Use a random per-call delimiter (or reject/escape delimiter sequences) and flag entries containing one; exclude flagged entries from phase-2 counts or show both with and without them; tests for delimiter breakout.
+   :links: REQ-DECISION-MODEL-006, REQ-DECISION-MODEL-007
+
+   THREAT-SDD-SKILLS-065: fixed delimiter strings with no rule for text containing the closing delimiter let agent-written text end the data block early; the flag heuristic is readable plugin code the agent can avoid; and whether flagged entries count toward the phase-2 rule is unspecified. Anchor: ``docs/source/specs/features/decision-model.rst:169``. Design review 2 of run d356a05c (F-003).

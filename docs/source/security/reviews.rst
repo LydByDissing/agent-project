@@ -123,3 +123,12 @@ Run 4664df0d base: ``508b2ec``, confirmed by the operator 2026-12-19 (main HEAD 
      - -
      - 9 (F-001..009, THREAT-SDD-SKILLS-059..066; F-009 invalid for this feature, fixed in PR #16)
      - all 8 add requirement (operator); score store per brief with deny proposals and hash chain; reset 1; not reviewed: none
+   * - d356a05c
+     - design
+     - 2
+     - 51092e5
+     - b78f7be..b586563
+     - aee317beb758c6ede1b21f6ba805d37962d0d385236be94e42723b58ccc1be73
+     - -
+     - 4 (F-001..004, THREAT-SDD-SKILLS-067..069; F-004 gate bypass on main, separate fix PR)
+     - all 3 add requirement (operator); 059..066 re-checked; reset 2; not reviewed: none
