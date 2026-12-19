@@ -43,7 +43,11 @@ Requirements
        from 01) and ``- Rule used: <rule heading from rules.md>|none``.
        ``Zone`` stays ``decide|stop`` and ``Confidence`` stays. Entries
        written before this change are never edited: the scorer derives their
-       ID from date and position. The decision-log checker accepts both forms.
+       ID from date and position. A new ID is the highest NN already used
+       for that date (written or derived) plus one. The decision-log checker
+       accepts both forms and fails on a duplicate ID or one that clashes
+       with a derived ID; the scorer keys scores on ID plus content hash and
+       skips an ambiguous ID, logging it (THREAT-SDD-SKILLS-066).
    :non_goal: Does not rename zones or remove the agent's confidence.
    :c4_component: ways_of_working_skill
    :c4_container: sdd_skills
@@ -66,7 +70,10 @@ Requirements
        latency, and whether input was cut. An entry edited before review is
        scored again; both lines are kept. ``wow_decider.py score`` (catch-up)
        scores any entry that was missed. Entries already reviewed
-       (``Reviewed`` not ``pending``) are not scored.
+       (``Reviewed`` not ``pending``) are not scored. A run takes an exclusive
+       non-blocking lock and exits if it is held, scores at most 5 entries,
+       writes each line with a single append, and saves the last-seen hash
+       only after every pending entry is scored (THREAT-SDD-SKILLS-064).
    :non_goal: Does not score Free-zone actions or anything outside
        decisions.md.
    :c4_component: decision_scorer
@@ -110,7 +117,10 @@ Requirements
        the catch-up command. The evaluation command uses only entries whose
        ``Reviewed`` is ``agreed`` or ``corrected``. In phase 1, ``review``
        lists decisions in the order they were made. The guardrails
-       Enforcement proposal adds ``deny`` for ``Read`` of scores.jsonl.
+       Enforcement proposal adds ``deny`` rules for ``Read``, ``Grep`` and
+       Bash commands that read or write scores.jsonl, decider.log, the hook
+       state and ``.env``; the skill says these rules are partial, because
+       Bash rules match command text only (THREAT-SDD-SKILLS-061, 063).
    :non_goal: Does not encrypt scores; the operator may read them.
    :c4_component: ways_of_working_skill
    :c4_container: sdd_skills
@@ -125,11 +135,19 @@ Requirements
    :rationale: Decision entries, briefs and rules may describe private
        work. The operator requires that nothing reaches an outside service
        because of this feature.
-   :acceptance: Given decider.json, the scorer refuses any URL whose host
-       is not ``127.0.0.1``, ``localhost`` or ``::1`` (it logs the refusal
-       and does nothing). It ignores proxy environment variables. The token
-       is read from the environment variable ``WOW_DECIDER_TOKEN`` or from
-       ``.env`` in the project root, is never logged or written, and
+   :acceptance: Given decider.json, it sets only ``host`` and ``port``;
+       the paths ``/v1/systemone``, ``/api/health`` and
+       ``/api/settings/systemone`` are fixed in code, and only
+       ``loaded_device`` is taken from the settings reply
+       (THREAT-SDD-SKILLS-059). The host must be the literal ``127.0.0.1`` or
+       ``::1``; the scheme is ``http``; userinfo is rejected; redirects are
+       never followed (any 3xx is a failure); the connection goes to exactly
+       the checked host and port (THREAT-SDD-SKILLS-060). Any other value is
+       logged and nothing is sent. It ignores proxy environment variables. The
+       token is read from the environment variable ``WOW_DECIDER_TOKEN`` or
+       from ``.env`` in the project root, parsing only that one key and never
+       sourcing the file (THREAT-SDD-SKILLS-061); it is never logged or written,
+       and
        ``.env``, scores.jsonl and decider.log are git-ignored. Secret-looking
        values in the payload are replaced by ``[redacted]`` before sending.
        Scoring works with no network connection other than loopback.
@@ -147,7 +165,8 @@ Requirements
    :rationale: The entry text is written by the agent and may be wrong or
        hostile; it must not change what is asked. The model's input window is
        small. The agent's confidence must not leak into the second opinion.
-   :acceptance: Given an entry, the payload ``state`` holds, as data: the
+   :acceptance: Given an entry, the payload ``state`` holds, between fixed
+       data delimiters, as data: the
        entry without its ``Confidence`` and ``Reviewed`` lines; Goal, Not in
        scope and When in doubt from the brief it names (if found); the zone
        definitions including the project's Stop list from rules.md; and only
@@ -158,6 +177,10 @@ Requirements
        ``max_input_chars``, the rule is cut first, then the brief parts,
        never the entry; the cut is recorded. Identical input gives identical
        answers (model called deterministically, answers rounded to 3 decimals).
+       Entries whose entry, brief or rule text contains instruction-like
+       phrases (addressed to the model, claiming approval, or asking for an
+       answer) are marked ``flagged`` in the score line, and ``evaluate``
+       reports them separately (THREAT-SDD-SKILLS-065).
    :non_goal: Does not tune prompts per model.
    :c4_component: decision_scorer
    :c4_container: sdd_skills
@@ -206,8 +229,8 @@ Requirements
        ``"async": true`` and ``"timeout": 30``. The hook acts only when
        ``$CLAUDE_PROJECT_DIR/docs/ways-of-working/decider.json`` exists and the
        hash of decisions.md differs from the last one it saw. decider.json
-       holds ``url``, ``health_url``, ``settings_url``, ``model``,
-       ``timeout_s``, ``max_input_chars`` and ``prompt_version``. The plugin
+       holds ``host``, ``port``, ``model``, ``timeout_s``,
+       ``max_input_chars`` and ``prompt_version`` (no URLs or paths). The plugin
        version is bumped by a minor version.
    :non_goal: Does not change Claude Code settings or permissions.
    :c4_component: decision_scorer
@@ -215,3 +238,28 @@ Requirements
 
    The system shall score only in projects that opted in, configured from
    one file.
+
+.. req:: Scores and review times cannot be quietly changed
+   :id: REQ-DECISION-MODEL-009
+   :links: FEAT-DECISION-MODEL
+   :status: approved
+   :rationale: The scored agent can write project files and set commit
+       dates. If it could add, remove or back-date score lines, the evaluation
+       that decides phase 2 would be worthless (THREAT-SDD-SKILLS-062).
+   :acceptance: Given scores.jsonl, each line carries ``prev`` (the sha256
+       of the previous line, or ``genesis``) and ``evaluate`` verifies the
+       chain and reports a break with its line number, using only lines
+       before it. A score counts only if its entry content hash matches a
+       version of the entry committed before the commit that changed the
+       entry's ``Reviewed`` field, the score's time is earlier than that
+       review commit, and score times are non-decreasing; other lines
+       are reported and left out. The guardrails proposal denies ``Edit`` and
+       ``Write`` of the score files.
+   :non_goal: Does not sign scores; a determined local attacker can
+       rewrite the whole chain, which ``evaluate`` cannot detect.
+   :c4_component: decision_scorer
+   :c4_container: sdd_skills
+
+   The system shall detect removed, inserted, reordered or back-dated score
+   lines and leave them out of the evaluation.
+
