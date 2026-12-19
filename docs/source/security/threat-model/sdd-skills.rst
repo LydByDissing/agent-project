@@ -543,3 +543,87 @@ Threats
    :links: REQ-WAYS-OF-WORKING-003
 
    work runs for hours without asking and the only limit is three failures per approach, so total cost, number of approaches and wall time of an unattended block are unbounded. Anchor: ``docs/source/specs/features/ways-of-working.rst:107``. Design review 1 of run 4664df0d (F-011).
+
+.. threat:: Guardrails check wording still accepts a plain status line
+   :id: THREAT-SDD-SKILLS-045
+   :status: open
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:53:31Z answer="Add requirements (Recommended)"
+   :stride: S/E
+   :c4_scope: ways_of_working_skill
+   :severity: med
+   :mitigation: Align REQ-009 with REQ-012: the check passes only on an 'Approved:' line whose sha256 matches current content and quotes an answer; drop 'Status: approved' as the criterion and make the doc-contract test assert the same wording in sdd and ways-of-working skills.
+   :links: REQ-WAYS-OF-WORKING-009, REQ-WAYS-OF-WORKING-012
+
+   REQ-009 still defines the guardrails check as a plain 'Status: approved' line plus Zones/Enforcement headings that passes silently, while REQ-012 requires an 'Approved:' line with matching hash and verbatim operator answer. If the check is implemented from REQ-009 text the THREAT-SDD-SKILLS-034 bypass (agent-written status line) remains. Anchor: ``docs/source/specs/features/ways-of-working.rst:250``. Design review 2 of run 4664df0d (F-001).
+
+.. threat:: Stop entries closable or self-agreed via exempt fields
+   :id: THREAT-SDD-SKILLS-046
+   :status: open
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:53:31Z answer="Add requirements (Recommended)"
+   :stride: T/R/E
+   :c4_scope: ways_of_working_skill
+   :severity: med
+   :mitigation: Flag any Reviewed/Status change on a 'Zone: stop' entry in the integrity check and list it at the next gate for operator confirmation; only accept a stop exception written right after the operator's own turn; run the same check at each /sdd gate, not only in ways-of-working review.
+   :links: REQ-WAYS-OF-WORKING-010, REQ-WAYS-OF-WORKING-014, REQ-WAYS-OF-WORKING-015
+
+   REQ-014 exempts Reviewed:/Status: line changes from the integrity check, and REQ-015 treats 'Zone: stop' + 'Reviewed: agreed ("<verbatim>")' as an operator exception. An agent can therefore flip a Stop entry to closed (dropping it from the gate list, THREAT-041) or write a fabricated agreed answer (self-granted exception, THREAT-042) with no integrity failure. Anchor: ``docs/source/specs/features/ways-of-working.rst:386``. Design review 2 of run 4664df0d (F-002).
+
+.. threat:: Deny rule on rules.md conflicts with modes that write it
+   :id: THREAT-SDD-SKILLS-047
+   :status: open
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:53:31Z answer="Add requirements (Recommended)"
+   :stride: T/E
+   :c4_scope: ways_of_working_skill
+   :severity: med
+   :mitigation: Use an 'ask' rule (each write prompts the operator) for rules.md, or have the operator apply approved rule text; keep deny for .claude/settings*.json; state in REQ-007 how modes that write rules.md coexist with the rule.
+   :links: REQ-WAYS-OF-WORKING-006, REQ-WAYS-OF-WORKING-007, REQ-WAYS-OF-WORKING-011
+
+   REQ-007 always proposes a deny rule for editing docs/ways-of-working/rules.md, but learn (REQ-006), guardrails and REQ-011 must write approved rules to that file. The deny either breaks those modes or pushes the implementer to drop or work around it (e.g. via Bash writes), eroding THREAT-040/034 protection. Anchor: ``docs/source/specs/features/ways-of-working.rst:206``. Design review 2 of run 4664df0d (F-003).
+
+.. threat:: Conductor ignores built-in Stop paths
+   :id: THREAT-SDD-SKILLS-048
+   :status: open
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:53:31Z answer="Add requirements (Recommended)"
+   :stride: E
+   :c4_scope: sdd_orchestrator
+   :severity: low
+   :mitigation: Have the conductor always check a built-in default path set (dependency manifests/lockfiles, .claude/settings*.json, docs/ways-of-working/**) in addition to rules.md paths, and record that non-path Stop items (auth logic, secrets in code) rely on the worker's [stop] report.
+   :links: REQ-WAYS-OF-WORKING-010
+
+   The conductor checks worker paths only against Stop-zone paths listed in rules.md. Built-in Stop defaults with path equivalents (lockfiles and package manifests, .claude/settings*.json, rules.md, existing decisions.md entries) are not checked unless the project lists them, so a worker can change them unnoticed (THREAT-035). Anchor: ``docs/source/specs/features/ways-of-working.rst:291``. Design review 2 of run 4664df0d (F-004).
+
+.. threat:: Brief approval hash includes its own Approved line
+   :id: THREAT-SDD-SKILLS-049
+   :status: open
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:53:31Z answer="Add requirements (Recommended)"
+   :stride: T
+   :c4_scope: ways_of_working_skill
+   :severity: low
+   :mitigation: Exclude 'Approved:' lines from the brief hash as already done for rules.md, fix where the Budget and Status lines sit relative to the hashed region, and give the exact one-liner in SKILL.md with a doc-contract test.
+   :links: REQ-WAYS-OF-WORKING-012, REQ-WAYS-OF-WORKING-003
+
+   For a brief the hash covers everything above '## Open questions', which includes the 'Approved:' line itself, so the hash is circular and not reproducible. Implementers may then exclude lines loosely or skip the check, losing the THREAT-037 protection against post-approval brief edits. Anchor: ``docs/source/specs/features/ways-of-working.rst:338``. Design review 2 of run 4664df0d (F-005).
+
+.. threat:: Ways-of-working files outside redact-check scope
+   :id: THREAT-SDD-SKILLS-050
+   :status: open
+   :decided_by: operator
+   :run: 4664df0d
+   :decisions: run=4664df0d decided_by=operator at=2026-12-19T10:53:31Z answer="Add requirements (Recommended)"
+   :stride: I
+   :c4_scope: ways_of_working_skill
+   :severity: low
+   :mitigation: Add an acceptance clause that the /sdd redact-check before gate commits covers docs/ways-of-working/**, and that ways-of-working review runs the same check on the brief and decisions.md before committing.
+   :links: REQ-WAYS-OF-WORKING-001, REQ-WAYS-OF-WORKING-005
+
+   THREAT-043 is covered only by an instruction to name secrets by location; the second half of its mitigation, adding docs/ways-of-working/** to the redact-check scope before /sdd gate commits, has no requirement, so a quoted secret in a brief, decision or handover can still be committed and pushed. Anchor: ``docs/source/specs/features/ways-of-working.rst:71``. Design review 2 of run 4664df0d (F-006).

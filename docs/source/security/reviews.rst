@@ -85,3 +85,12 @@ Run 4664df0d base: ``508b2ec``, confirmed by the operator 2026-12-19 (main HEAD 
      - -
      - 11 (F-001..011, THREAT-SDD-SKILLS-034..044)
      - all 11 add requirement (operator); 042 also grants the plugin.json version bump; reset 1; not reviewed: none
+   * - 4664df0d
+     - design
+     - 2
+     - 508b2ec
+     - b1f5bf5..b0ee54c
+     - 8e5e329f0e3c2bc3363426baadfefe27b1406775edd68d4e71534bbb8efbc3be
+     - -
+     - 6 (F-001..006, THREAT-SDD-SKILLS-045..050)
+     - all 6 add requirement (operator); 034..044 re-checked; reset 2; not reviewed: none
