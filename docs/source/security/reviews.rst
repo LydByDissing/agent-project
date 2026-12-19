@@ -17,6 +17,8 @@ before the commit that added it.
 Run 87708f1a base: ``a429fd8``, confirmed by the operator 2026-11-22 (HEAD when the epic was created; stacked on
 FEAT-OPERATOR-EDU, so not the merge-base with main).
 
+Run d356a05c base: ``51092e5``, confirmed by the operator 2026-12-19 (main HEAD; the run is stacked on the docs-build fix branch).
+
 Run 4664df0d base: ``508b2ec``, confirmed by the operator 2026-12-19 (main HEAD when the epic was created).
 
 .. list-table::
@@ -112,3 +114,12 @@ Run 4664df0d base: ``508b2ec``, confirmed by the operator 2026-12-19 (main HEAD 
      - docs/source/security/\*\*=accepted .claude-plugin/plugin.json=accepted skills/conductor/SKILL.md=accepted skills/implement/SKILL.md=accepted skills/rules/RULES.md=accepted skills/sdd/SKILL.md=accepted skills/security-review/SKILL.md=accepted skills/ways-of-working/SKILL.md=accepted skills/ways-of-working/examples.md=accepted skills/ways-of-working/templates.md=accepted
      - 6 (SP-01..02 + 4 re-review, THREAT-SDD-SKILLS-056..058)
      - 034..049, 056 mitigated (operator confirmed, sabotage evidence); 050..055, 057, 058 noted (follow-ups llm-dsl-7v79, llm-dsl-hzex); fix rounds 3/3; not reviewed: tests/test_ways_of_working_skill.py (28 KB, budget)
+   * - d356a05c
+     - design
+     - 1
+     - 51092e5
+     - 51092e5..b78f7be
+     - d246284453ac3c91f33e8efbdf0a762183370ce5356f3a614f5442a756a1a38d
+     - -
+     - 9 (F-001..009, THREAT-SDD-SKILLS-059..066; F-009 invalid for this feature, fixed in PR #16)
+     - all 8 add requirement (operator); score store per brief with deny proposals and hash chain; reset 1; not reviewed: none

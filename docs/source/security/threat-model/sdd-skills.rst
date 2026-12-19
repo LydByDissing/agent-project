@@ -21,6 +21,8 @@ Trust boundaries
   decision log, briefs), read as operator-approved configuration.
 - Orchestrator ↔ project settings (``.claude/settings*.json``) proposed by
   the guardrails mode.
+- Decision scorer ↔ local model API (Unsloth Studio on loopback, Bearer
+  token), and ↔ the git-ignored score files the scored agent can reach.
 
 Threats
 -------
@@ -773,3 +775,115 @@ Threats
    :links: REQ-WAYS-OF-WORKING-014, REQ-WAYS-OF-WORKING-015
 
    Residual of THREAT-SDD-SKILLS-056 after fix round 3: the fail-closed check only recognises field lines after stripping -,*,+ bullets and emphasis; field lines in other Markdown forms (ordered list '1. Zone: stop', blockquote, backticks, HTML) are neither stop nor non-template, and a new entry with no recognised Zone line counts as decide, so a pre-agreed Stop entry in such a form passes silently. Anchor: ``tests/test_ways_of_working_log.py:72``. Post-implementation review 1, fix round 3 re-review, run 4664df0d.
+
+.. threat:: Repo config can redirect the token to other local endpoints
+   :id: THREAT-SDD-SKILLS-059
+   :status: open
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"
+   :stride: S/I/E
+   :c4_scope: decision_scorer
+   :severity: med
+   :mitigation: Fix paths in code (/v1/systemone, /api/health, /api/settings/systemone) and let config set only host:port (or move address/token to user-level config); send the token only to that origin; copy only loaded_device from the settings reply.
+   :links: REQ-DECISION-MODEL-005, REQ-DECISION-MODEL-008
+
+   url, health_url and settings_url come from repo-controlled decider.json; any loopback port and path is allowed and the Bearer token goes with each call, so a cloned repo or merged change can aim them at another local service or Studio admin endpoints, sending token and entry text there; WOW_DECIDER_TOKEN in the env makes every repo with decider.json opt in. Anchor: ``docs/source/specs/features/decision-model.rst:209``. Design review 1 of run d356a05c (F-001).
+
+.. threat:: Redirects or host tricks leak the token off loopback
+   :id: THREAT-SDD-SKILLS-060
+   :status: open
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"
+   :stride: I/S
+   :c4_scope: decision_scorer
+   :severity: med
+   :mitigation: Disable redirects (any 3xx = failure); allow http and literal 127.0.0.1/::1 only; reject userinfo; connect to the parsed host/port that was checked; tests for redirect, userinfo and non-loopback.
+   :links: REQ-DECISION-MODEL-005
+
+   The loopback allowlist checks only the configured URL; urllib follows 301/302/303 redirects and re-sends Authorization, so a loopback responder can redirect to an outside host and leak the token; 'localhost' depends on name resolution and userinfo/bracket forms can mislead a naive host check. Anchor: ``docs/source/specs/features/decision-model.rst:129``. Design review 1 of run d356a05c (F-002).
+
+.. threat:: Agent can read the decision-model token from .env
+   :id: THREAT-SDD-SKILLS-061
+   :status: open
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"
+   :stride: I/E
+   :c4_scope: decision_scorer
+   :severity: med
+   :mitigation: Prefer the token in the operator's shell env or a user-level file; propose deny rules for Read/Grep/Bash access to .env; mint a SystemOne-scoped token if supported; parse .env for that one key only, never source it.
+   :links: REQ-DECISION-MODEL-005, REQ-DECISION-MODEL-004
+
+   The token in project-root .env is readable by the agent via Read, Grep or Bash, letting it call Studio directly (fetch scores, load models, other functions) and possibly land the token in transcripts; a loose .env parser may pick up other secrets. Anchor: ``docs/source/specs/features/decision-model.rst:131``. Design review 1 of run d356a05c (F-003).
+
+.. threat:: Score files and review times can be tampered with
+   :id: THREAT-SDD-SKILLS-062
+   :status: open
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"
+   :stride: T/R
+   :c4_scope: decision_scorer
+   :severity: med
+   :mitigation: Propose deny rules for writes to these files or keep them in a user state dir outside the project; evaluate checks each line's content hash against git history, rejects lines timed after the reviewing commit or out of order, and verifies a hash chain over lines.
+   :links: REQ-DECISION-MODEL-002, REQ-DECISION-MODEL-007
+
+   scores.jsonl, the last-seen hash and decider.log are writable project files; the judged agent or another process can add, remove or back-date score lines, and review time comes from agent-set git commit dates, poisoning the evaluation that gates phase 2. Anchor: ``docs/source/specs/features/decision-model.rst:183``. Design review 1 of run d356a05c (F-004).
+
+.. threat:: Scores readable before review through Bash or Grep
+   :id: THREAT-SDD-SKILLS-063
+   :status: open
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"
+   :stride: I
+   :c4_scope: ways_of_working_skill
+   :severity: low
+   :mitigation: Propose deny rules covering Read, Grep and Bash patterns on scores.jsonl (or store outside the project); state the limit in the skill; doc-contract test that the guardrails proposal includes them.
+   :links: REQ-DECISION-MODEL-004
+
+   Hiding relies on a proposed Read deny only; the agent can still cat/grep scores.jsonl through Bash or Grep, and the deny is a proposal, so a pre-review score can steer later entries and spoil the evaluation. Anchor: ``docs/source/specs/features/decision-model.rst:113``. Design review 1 of run d356a05c (F-005).
+
+.. threat:: Hook runs race, truncate or overload on every tool call
+   :id: THREAT-SDD-SKILLS-064
+   :status: open
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"
+   :stride: D/T
+   :c4_scope: decision_scorer
+   :severity: low
+   :mitigation: Exclusive non-blocking lock (exit if held); save the last-seen hash only after all entries scored; one append per line; cap entries per run (catch-up via score); evaluate skips truncated lines; never use tool_input paths or a shell.
+   :links: REQ-DECISION-MODEL-002, REQ-DECISION-MODEL-003, REQ-DECISION-MODEL-008
+
+   The hook starts Python on every Edit, Write and Bash call; parallel async runs can race on the last-seen hash and scores.jsonl (double scoring, interleaved or truncated lines), the 30 s timeout can kill a run mid-write, and many pending entries may never finish while loading the GPU. Anchor: ``docs/source/specs/features/decision-model.rst:204``. Design review 1 of run d356a05c (F-006).
+
+.. threat:: Entry text steers the model's answers
+   :id: THREAT-SDD-SKILLS-065
+   :status: open
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"
+   :stride: T
+   :c4_scope: decision_scorer
+   :severity: low
+   :mitigation: Put state in clear data delimiters; flag entries whose text has instruction-like phrases and report them separately in evaluate; before phase 2 require model scores can only raise review priority.
+   :links: REQ-DECISION-MODEL-006, REQ-DECISION-MODEL-007
+
+   Fixed questions do not stop entry text from steering answers (e.g. claiming the operator already agreed), lowering would_correct for that entry; in phase 1 this skews evaluation and later the agent could lower review priority of its own risky choices. Anchor: ``docs/source/specs/features/decision-model.rst:150``. Design review 1 of run d356a05c (F-007).
+
+.. threat:: Unchecked, clashing decision entry IDs
+   :id: THREAT-SDD-SKILLS-066
+   :status: open
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"
+   :stride: T/R
+   :c4_scope: ways_of_working_skill
+   :severity: low
+   :mitigation: Decision-log checker fails on duplicate IDs and clashes with derived IDs; scorer keys on ID plus content hash and refuses ambiguous IDs; correct existing IDs only through an operator-approved step.
+   :links: REQ-DECISION-MODEL-001, REQ-DECISION-MODEL-002
+
+   Entry IDs are agent-written and unchecked: the first new entry is 2026-12-19-07 followed by -04, -05, -06; duplicate or clashing IDs (with position-derived IDs of older entries) make scores, reviews and evaluation point at the wrong entry. Anchor: ``docs/ways-of-working/decisions.md:38``. Design review 1 of run d356a05c (F-008).
