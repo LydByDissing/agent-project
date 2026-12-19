@@ -77,6 +77,7 @@ REVIEW_KEYS = ("run", "stage", "review", "range", "findings", "outcome")
 
 
 STAR_ESC = "\\*"
+LITERAL_HEAD = re.compile(r"[^*?\[\]/]+(/|$)")
 
 
 def parse_reviews_text(text: str) -> list[dict]:
@@ -97,7 +98,7 @@ def parse_reviews_text(text: str) -> list[dict]:
 
 def accepted_patterns(protected: str) -> list[str]:
     ent = [e.rpartition("=") for e in split_ids(protected)]
-    return [e[0] for e in ent if e[2] == "accepted" and e[0].strip("*/") and "\\" not in e[0]]
+    return [e[0] for e in ent if e[2] == "accepted" and LITERAL_HEAD.match(e[0]) and "\\" not in e[0]]
 
 
 def parse_reviews(path: Path) -> list[dict]:

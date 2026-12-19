@@ -93,3 +93,16 @@ def test_real_paths_and_dir_globs_are_accepted():
 def test_other_cells_keep_backslashes():
     rec = lib.parse_reviews_text(table(r"docs/source/security/\*\*=accepted", outcome=r"a\*b"))[0]
     assert rec["outcome"] == r"a\*b"
+
+
+def test_wildcard_first_segment_patterns_are_never_accepted():
+    assert lib.accepted_patterns("?*=accepted *?=accepted [!/]*=accepted a*=accepted */x=accepted") == []
+
+
+def test_wildcard_patterns_that_would_match_everything_are_rejected():
+    for pat in ("?*", "*?", "[!/]*", "?/**", "[a-z]*/**"):
+        assert lib.accepted_patterns(f"{pat}=accepted") == [], pat
+
+
+def test_literal_directory_globs_still_accepted():
+    assert lib.accepted_patterns("hooks/**=accepted skills/sdd/SKILL.md=accepted .claude-plugin/**=accepted") == ["hooks/**", "skills/sdd/SKILL.md", ".claude-plugin/**"]
