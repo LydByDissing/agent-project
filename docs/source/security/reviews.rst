@@ -132,3 +132,12 @@ Run 4664df0d base: ``508b2ec``, confirmed by the operator 2026-12-19 (main HEAD 
      - -
      - 4 (F-001..004, THREAT-SDD-SKILLS-067..069; F-004 gate bypass on main, separate fix PR)
      - all 3 add requirement (operator); 059..066 re-checked; reset 2; not reviewed: none
+   * - d356a05c
+     - design
+     - 3
+     - 51092e5
+     - b586563..167d65a
+     - 225c831094033b908a2b59bb7d6b742e6ee854de251210848c1ad2345ded2a17
+     - -
+     - 2 (F-001..002, THREAT-SDD-SKILLS-070..071)
+     - both noted (operator), fixes to be implemented under REQ-005/007; 067..069 re-checked; planning may proceed; not reviewed: none

@@ -929,3 +929,31 @@ Threats
    :links: REQ-DECISION-MODEL-006, REQ-DECISION-MODEL-007
 
    THREAT-SDD-SKILLS-065: fixed delimiter strings with no rule for text containing the closing delimiter let agent-written text end the data block early; the flag heuristic is readable plugin code the agent can avoid; and whether flagged entries count toward the phase-2 rule is unspecified. Anchor: ``docs/source/specs/features/decision-model.rst:169``. Design review 2 of run d356a05c (F-003).
+
+.. threat:: Port and token may come from different sources
+   :id: THREAT-SDD-SKILLS-070
+   :status: noted
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T17:11:17Z answer="Note + implement fixes (Recommended)"
+   :stride: S/I
+   :c4_scope: decision_scorer
+   :severity: med
+   :mitigation: Read WOW_DECIDER_PORT from the same source as the token (both env or both .env); refuse a git-tracked .env; test token-from-env plus port-from-repo-.env sends nothing.
+   :links: REQ-DECISION-MODEL-005, REQ-DECISION-MODEL-008
+
+   WOW_DECIDER_PORT 'next to the token (same env or .env)' does not require the same source as the token: with a global WOW_DECIDER_TOKEN, a cloned repo shipping a .env with only the port plus a matching decider.json passes, sending the token to a repo-chosen port (THREAT-SDD-SKILLS-067 remains). Anchor: ``docs/source/specs/features/decision-model.rst:154``. Design review 3 of run d356a05c (F-001).
+
+.. threat:: Agent can keep chosen entries unscored
+   :id: THREAT-SDD-SKILLS-071
+   :status: noted
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T17:11:17Z answer="Note + implement fixes (Recommended)"
+   :stride: T/R
+   :c4_scope: decision_scorer
+   :severity: low
+   :mitigation: evaluate reports per (model, device, prompt_version) how many reviewed entries were skipped or never scored and how many of those were corrected; treat a back-off timestamp in the future or older than 10 minutes as expired; Edit/Write deny proposals for hook state.
+   :links: REQ-DECISION-MODEL-002, REQ-DECISION-MODEL-007, REQ-DECISION-MODEL-009
+
+   The skip and back-off paths let the scored agent keep chosen entries unscored (an entry over the size limit is skipped; a future back-off timestamp in hook state), so they drop out of evaluate and bias the phase-2 numbers without trace. Anchor: ``docs/source/specs/features/decision-model.rst:76``. Design review 3 of run d356a05c (F-002).
