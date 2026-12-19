@@ -1,4 +1,4 @@
-<!-- [origin ref=llm-dsl-yms.3,llm-dsl-2zv1.13,llm-dsl-2zv1.17 req=REQ-GITHUB-ISSUES-002,REQ-GITHUB-ISSUES-003,REQ-SECURITY-REVIEW-006,REQ-SECURITY-REVIEW-003 c4=sdd_skills/sdd_orchestrator]
+<!-- [origin ref=llm-dsl-yms.3,llm-dsl-2zv1.13,llm-dsl-2zv1.17,llm-dsl-c6zb req=REQ-GITHUB-ISSUES-002,REQ-GITHUB-ISSUES-003,REQ-SECURITY-REVIEW-006,REQ-SECURITY-REVIEW-003,REQ-WAYS-OF-WORKING-009,REQ-WAYS-OF-WORKING-010,REQ-WAYS-OF-WORKING-011,REQ-WAYS-OF-WORKING-005,REQ-WAYS-OF-WORKING-014,REQ-WAYS-OF-WORKING-012 c4=sdd_skills/sdd_orchestrator]
   [intent]Entry point for Spec-Driven Development pipeline; orchestrates docs, security-design, plan, implement, arch-review, and security-review phases with support for GitHub issue integration.[/intent]
 [/origin] -->
 
@@ -221,6 +221,34 @@ CURRENT_PHASE=$(bd show $EPIC_ID --json | grep -oP "phase=\K[a-z-]+" | head -1)
 
 Resume from `CURRENT_PHASE`. Do not re-run completed phases.
 
+**Guardrails check** (before the docs phase, and on resume into docs): read the
+approval protocol in `${CLAUDE_PLUGIN_ROOT}/skills/ways-of-working/SKILL.md`.
+If `docs/ways-of-working/rules.md` is missing, has no `## Zones` or
+`## Enforcement` section, or has no valid `Approved:` line (one line, last in
+the file, recorded hash equals recomputed hash, quoted answer), run the
+ways-of-working `guardrails` mode inline and wait for the operator's approval
+before any phase advances. If it is valid, say nothing and ask nothing.
+
+---
+
+### Zones between gates
+
+Between gates, apply the zones from `rules.md` (built-in zones and the full
+protocol: `${CLAUDE_PLUGIN_ROOT}/skills/ways-of-working/SKILL.md`):
+
+- **Free**: proceed, no log.
+- **Decide and log**: proceed and append an entry to
+  `docs/ways-of-working/decisions.md` at once, with `Brief: <epic id>`.
+- **Stop**: do not act. Append a `Zone: stop` entry (`Status: open`,
+  `Reviewed: pending`) to decisions.md and a note to the epic
+  (`bd update $EPIC_ID --append-notes ...`). Show it at the next gate.
+  Workers are kept out of Stop by the conductor.
+
+Every gate (docs approval, plan confirmation, arch-review approval, and each
+security operator pause) lists the open `Zone: stop` entries from decisions.md
+and shows the result of the decisions.md integrity check (see `review` mode in
+the ways-of-working skill). Nothing here relaxes any existing gate.
+
 ---
 
 ### Phase: docs
@@ -403,6 +431,12 @@ Inputs:
 ```
 
 Read the arch-review result:
+
+At the arch-review approval gate, also propose rules (`learn` mode format in
+`${CLAUDE_PLUGIN_ROOT}/skills/ways-of-working/SKILL.md`) from this run's
+operator corrections, rejections and repeated questions. Save only the rules
+the operator approves, then re-approve `rules.md` (new `Approved:` line
+replaces the old one).
 
 If `s=approved`:
 - Arch-review does NOT close the epic or mark requirements implemented.
