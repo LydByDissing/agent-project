@@ -73,7 +73,11 @@ Requirements
        (``Reviewed`` not ``pending``) are not scored. A run takes an exclusive
        non-blocking lock and exits if it is held, scores at most 5 entries,
        writes each line with a single append, and saves the last-seen hash
-       only after every pending entry is scored (THREAT-SDD-SKILLS-064).
+       once every pending entry is scored or recorded as skipped (ambiguous
+       ID, over the size limit after cutting) (THREAT-SDD-SKILLS-064, 068).
+       After a failure it backs off for 10 minutes (state timestamp; the
+       catch-up command ignores the back-off), and it logs at most one line
+       per failure kind per decisions.md hash.
    :non_goal: Does not score Free-zone actions or anything outside
        decisions.md.
    :c4_component: decision_scorer
@@ -146,7 +150,11 @@ Requirements
        logged and nothing is sent. It ignores proxy environment variables. The
        token is read from the environment variable ``WOW_DECIDER_TOKEN`` or
        from ``.env`` in the project root, parsing only that one key and never
-       sourcing the file (THREAT-SDD-SKILLS-061); it is never logged or written,
+       sourcing the file (THREAT-SDD-SKILLS-061). The token is bound to an
+       operator-owned port: ``WOW_DECIDER_PORT`` sits next to the token (same
+       env or ``.env``), and the scorer sends nothing when decider.json's port
+       differs from it or it is missing (THREAT-SDD-SKILLS-067). The token is
+       never logged or written,
        and
        ``.env``, scores.jsonl and decider.log are git-ignored. Secret-looking
        values in the payload are replaced by ``[redacted]`` before sending.
@@ -165,8 +173,8 @@ Requirements
    :rationale: The entry text is written by the agent and may be wrong or
        hostile; it must not change what is asked. The model's input window is
        small. The agent's confidence must not leak into the second opinion.
-   :acceptance: Given an entry, the payload ``state`` holds, between fixed
-       data delimiters, as data: the
+   :acceptance: Given an entry, the payload ``state`` holds, between
+       delimiters made fresh for each call from a random token, as data: the
        entry without its ``Confidence`` and ``Reviewed`` lines; Goal, Not in
        scope and When in doubt from the brief it names (if found); the zone
        definitions including the project's Stop list from rules.md; and only
@@ -179,8 +187,10 @@ Requirements
        answers (model called deterministically, answers rounded to 3 decimals).
        Entries whose entry, brief or rule text contains instruction-like
        phrases (addressed to the model, claiming approval, or asking for an
-       answer) are marked ``flagged`` in the score line, and ``evaluate``
-       reports them separately (THREAT-SDD-SKILLS-065).
+       answer), or any text containing a delimiter-like sequence, are marked
+       ``flagged`` in the score line. ``evaluate`` reports the phase-2 numbers
+       both with and without flagged entries, and the phase-2 rule must hold
+       for both (THREAT-SDD-SKILLS-065, 069).
    :non_goal: Does not tune prompts per model.
    :c4_component: decision_scorer
    :c4_container: sdd_skills
