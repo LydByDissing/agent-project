@@ -9,7 +9,7 @@ Append-only. Only the Reviewed: and Status: fields of an entry change.
 - Confidence: medium
 - To undo: revert the commit on chore/pytest-return-warnings (one file)
 - Zone: decide
-- Reviewed: pending
+- Reviewed: agreed ("Agree")
 - Brief: docs/ways-of-working/briefs/2026-12-19-pytest-return-warnings.md
 
 ### 2026-12-19 AC6 schema resilience fails for real
@@ -19,8 +19,8 @@ Append-only. Only the Reviewed: and Status: fields of an entry change.
 - Confidence: high
 - To undo: n/a (no change made)
 - Zone: stop
-- Status: open
-- Reviewed: pending
+- Status: closed
+- Reviewed: agreed ("xfail + bd issue (Recommended)")
 - Brief: docs/ways-of-working/briefs/2026-12-19-pytest-return-warnings.md
 
 ### 2026-12-19 Make return-value warnings an error
@@ -30,6 +30,6 @@ Append-only. Only the Reviewed: and Status: fields of an entry change.
 - Confidence: high
 - To undo: n/a (no change made)
 - Zone: stop
-- Status: open
-- Reviewed: pending
+- Status: closed
+- Reviewed: agreed ("Approve (Recommended)")
 - Brief: docs/ways-of-working/briefs/2026-12-19-pytest-return-warnings.md

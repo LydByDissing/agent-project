@@ -50,3 +50,5 @@ Log integrity: ok (decisions.md only grew; no dependency, lockfile or settings c
 **4. Not done**
 - AC6 is red on this branch until Q1 is answered.
 - Process note: a `git stash` during a bd test run collided with `.beads/interactions.jsonl`; recovered, nothing lost. Avoid stash while bd writes its log.
+
+Operator decisions (2026-12-19): decision "Convert return-value tests" — "Agree". Q1 — "xfail + bd issue (Recommended)": test_schema_resilience is xfail(strict=True), bug llm-dsl-khe3h. Q2 — "Approve (Recommended)": pytest.ini makes PytestReturnNotNoneWarning an error.
