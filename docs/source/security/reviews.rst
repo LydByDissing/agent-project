@@ -141,3 +141,12 @@ Run 4664df0d base: ``508b2ec``, confirmed by the operator 2026-12-19 (main HEAD 
      - -
      - 2 (F-001..002, THREAT-SDD-SKILLS-070..071)
      - both noted (operator), fixes to be implemented under REQ-005/007; 067..069 re-checked; planning may proceed; not reviewed: none
+   * - d356a05c
+     - rebase
+     - 1
+     - 9736343
+     - -
+     - -
+     - -
+     - -
+     - decided_by=operator at=2026-12-19T17:20:38Z answer="Re-record at 9736343 (Recommended)"; base moved to main with PR #16 so the base gate code reads escaped Protected cells
