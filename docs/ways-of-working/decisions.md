@@ -178,3 +178,15 @@ Append-only. Only the Reviewed: and Status: fields of an entry change.
 - Rule used: none
 - Reviewed: pending
 - Brief: llm-dsl-cwpg1
+
+### 2026-12-20 Truncated entries are skipped, not retried
+- ID: 2026-12-20-02
+- Chose: when the server reports input tokens at or above its context, record the entry as skipped (reason truncated) and log it; the run continues with the next entry
+- Instead of: failing the run with back-off, which would retry the same entry forever and block the entries behind it
+- Why: THREAT-SDD-SKILLS-076 needs truncation never to produce a score; evaluate counts skipped entries per series (THREAT-071), so the skip stays visible
+- Confidence: medium
+- To undo: raise Fail("truncated") instead of skip in wow_decider.locked
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1

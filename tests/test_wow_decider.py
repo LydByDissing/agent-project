@@ -1,4 +1,4 @@
-# [origin ref=llm-dsl-5rva5 req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-002,REQ-DECISION-MODEL-003,REQ-DECISION-MODEL-005,REQ-DECISION-MODEL-006,REQ-DECISION-MODEL-009 c4=sdd_skills/decision_scorer]
+# [origin ref=llm-dsl-5rva5,llm-dsl-79goo req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-002,REQ-DECISION-MODEL-003,REQ-DECISION-MODEL-005,REQ-DECISION-MODEL-006,REQ-DECISION-MODEL-009 c4=sdd_skills/decision_scorer]
 #   [intent]Prove the decision scorer hook/score against a fake loopback SystemOne server: once-per-version scoring, hash chain, input hygiene, loopback-only and no-redirect guarantees, token secrecy, silent failure with back-off.[/intent]
 # [/origin]
 
@@ -44,6 +44,12 @@ class Fake:
         self.ctx_limit = 0
         self.devices = []
         self.loading = 0
+        self.llama = False
+        self.decisions = True
+        self.n_ctx = 4096
+        self.input_tokens = 100
+        self.ask_sleep = 0.0
+        self.alias = "kev-4b-7c2ebed9"
         fake = self
 
         class H(BaseHTTPRequestHandler):
@@ -58,6 +64,8 @@ class Fake:
                                       "body": json.loads(body) if body else None})
                 if fake.mode == "sleep":
                     threading.Event().wait(fake.sleep)
+                if self.path == "/v1/systemone" and fake.ask_sleep:
+                    threading.Event().wait(fake.ask_sleep)
                 code = {"500": 500, "503": 503, "redirect": 302}.get(fake.mode, 200)
                 payload = b"{}"
                 st = (json.loads(body) if body else {}).get("state", "") if self.path == "/v1/systemone" else ""
@@ -76,7 +84,17 @@ class Fake:
                         dv = fake.devices.pop(0) if fake.devices else "xpu"
                         payload = json.dumps({"loaded_device": dv, "other": "x"}).encode()
                     elif self.path == "/v1/systemone":
-                        payload = json.dumps(ANSWERS).encode()
+                        a = json.loads(json.dumps(ANSWERS))
+                        a["usage"]["input_tokens"] = fake.input_tokens
+                        payload = json.dumps(a).encode()
+                    elif fake.llama and self.path == "/health":
+                        payload = b'{"status":"ok"}'
+                    elif fake.llama and self.path == "/v1/models":
+                        arch = {"output_modalities": ["decisions"] if fake.decisions else ["text"]}
+                        payload = json.dumps({"data": [{"id": fake.alias, "architecture": arch}]}).encode()
+                    elif fake.llama and self.path == "/props":
+                        payload = json.dumps({"default_generation_settings": {"n_ctx": fake.n_ctx}}
+                                             if fake.n_ctx else {"other": 1}).encode()
                 self.send_header("Content-Length", str(len(payload)))
                 self.end_headers()
                 try:
@@ -595,16 +613,25 @@ def test_lock_held_by_another_process_exits_without_scoring(tmp_path, fake, run)
     assert fake.requests == [] and scores(root) == []
 
 
-def test_score_caps_at_five_entries_per_run_then_finishes_next_run(tmp_path, fake, run):
+def test_score_run_is_bounded_by_safety_cap_of_50_then_finishes_next_run(tmp_path, fake, run, monkeypatch):
+    monkeypatch.setattr(wd, "MAX_RUN", 5)
     root = make_project(tmp_path, fake, [entry(f"E{i}", f"t{i}") for i in range(7)])
 
     _, out1 = run(root)
     st1 = json.loads((wow_of(root) / ".decider-state").read_text())
     _, out2 = run(root)
 
-    assert out1 == "scored 5, skipped 0, failed 0\n" and "last_hash" not in st1
+    assert wd.MAX_RUN == 5 and out1 == "scored 5, skipped 0, failed 0\n" and "last_hash" not in st1
     assert out2 == "scored 2, skipped 0, failed 0\n"
     assert [s["id"] for s in scores(root)] == [f"E{i}" for i in range(7)] and chain_ok(root)
+
+
+def test_safety_cap_default_is_50_and_seven_entries_score_in_one_run(tmp_path, fake, run):
+    root = make_project(tmp_path, fake, [entry(f"E{i}", f"t{i}") for i in range(7)])
+
+    _, out = run(root)
+
+    assert wd.MAX_RUN == 50 and out == "scored 7, skipped 0, failed 0\n"
 
 
 def test_backoff_is_set_600s_ahead_after_failure_and_hook_honours_it(tmp_path, fake, run):
@@ -754,3 +781,363 @@ def test_model_still_loading_after_timeout_fails_with_loading_kind(tmp_path, fak
     assert out == "scored 0, skipped 0, failed 1\n"
     assert (wow_of(root) / "decider.log").read_text().split()[-1] == "loading"
 
+
+
+# ---- llama profile, time budget, truncation, provenance (llm-dsl-79goo) ----
+
+LLAMA = {"backend": "llama", "device_label": "intel-arc-xpu", "model": "default"}
+
+
+def llama_fake(f, **kw):
+    f.llama = True
+    for k, v in kw.items():
+        setattr(f, k, v)
+    return f
+
+
+def test_llama_profile_records_alias_as_model_and_device_label_as_device(tmp_path, fake, run):
+    llama_fake(fake)
+    root = make_project(tmp_path, fake, cfg=LLAMA)
+
+    rc, out = run(root)
+
+    assert out == "scored 1, skipped 0, failed 0\n"
+    [s] = scores(root)
+    assert s["model"] == "kev-4b-7c2ebed9" and s["device"] == "intel-arc-xpu" and s["backend"] == "llama"
+    paths = [(r["method"], r["path"]) for r in fake.requests]
+    assert paths == [("GET", "/health"), ("GET", "/v1/models"), ("GET", "/props"), ("POST", "/v1/systemone")]
+    assert "/api/settings/systemone" not in [r["path"] for r in fake.requests]
+
+
+def test_llama_model_matching_cfg_model_is_selected_over_default(tmp_path, fake, run):
+    llama_fake(fake)
+    root = make_project(tmp_path, fake, cfg={**LLAMA, "model": "kev-4b-7c2ebed9"})
+
+    run(root)
+
+    assert scores(root)[0]["model"] == "kev-4b-7c2ebed9"
+
+
+def test_llama_model_not_matching_cfg_model_fails_no_decisions(tmp_path, fake, run):
+    llama_fake(fake)
+    root = make_project(tmp_path, fake, cfg={**LLAMA, "model": "other-model"})
+
+    _, out = run(root)
+
+    assert out == "scored 0, skipped 0, failed 1\n" and fake.asks() == []
+    assert log_lines(root)[-1].endswith(" no_decisions")
+
+
+def test_llama_models_without_decisions_modality_fails_no_decisions_and_asks_nothing(tmp_path, fake, run):
+    llama_fake(fake, decisions=False)
+    root = make_project(tmp_path, fake, cfg=LLAMA)
+
+    _, out = run(root)
+
+    assert out == "scored 0, skipped 0, failed 1\n"
+    assert fake.asks() == [] and scores(root) == []
+    assert log_lines(root)[-1].endswith(" no_decisions")
+
+
+def test_llama_props_without_context_size_fails_no_ctx_and_asks_nothing(tmp_path, fake, run):
+    llama_fake(fake, n_ctx=0)
+    root = make_project(tmp_path, fake, cfg=LLAMA)
+
+    _, out = run(root)
+
+    assert out == "scored 0, skipped 0, failed 1\n"
+    assert fake.asks() == [] and scores(root) == []
+    assert log_lines(root)[-1].endswith(" no_ctx")
+
+
+def test_llama_with_decisions_and_ctx_present_does_not_fail_negative_control(tmp_path, fake, run):
+    llama_fake(fake)
+    root = make_project(tmp_path, fake, cfg=LLAMA)
+
+    run(root)
+
+    assert log_lines(root) == [] and len(scores(root)) == 1
+
+
+def test_studio_profile_is_default_when_backend_absent(tmp_path, fake, run):
+    root = make_project(tmp_path, fake)
+
+    run(root)
+
+    [s] = scores(root)
+    assert s["backend"] == "studio" and s["device"] == "xpu" and s["model"] == "fake-1"
+    assert "/api/health" in [r["path"] for r in fake.requests]
+    assert not {"/health", "/props", "/v1/models"} & {r["path"] for r in fake.requests}
+
+
+def test_config_invalid_backend_or_budget_values_fail_config(tmp_path, fake, run):
+    for bad in ({"backend": "ollama"}, {"max_run_s": 291}, {"base_s": 0}, {"per_entry_s": -1}, {"max_run_s": True}):
+        root = make_project(tmp_path, fake, cfg=bad, name="p" + str(sorted(bad.items())).replace(" ", "")[:30].translate({ord(c): "_" for c in "[]{}(),':"}))
+
+        _, out = run(root)
+
+        assert out == "scored 0, skipped 0, failed 1\n", bad
+        assert log_lines(root)[-1].endswith(" config"), bad
+    assert fake.requests == []
+
+
+def test_budget_stops_starting_entries_after_deadline(tmp_path, fake, run):
+    fake.ask_sleep = 0.5
+    cfg = {"base_s": 0.6, "per_entry_s": 0.1, "max_run_s": 280}
+    root = make_project(tmp_path, fake, [entry(f"E{i}", f"t{i}") for i in range(4)], cfg=cfg)
+
+    _, out = run(root)
+
+    n = len(scores(root))
+    assert 1 <= n < 4 and out == f"scored {n}, skipped 0, failed 0\n"
+    assert len(fake.asks()) == n
+    st = json.loads((wow_of(root) / ".decider-state").read_text())
+    assert "last_hash" not in st
+    _, out2 = run(root)
+    assert len(scores(root)) > n
+
+
+def test_budget_generous_scores_all_entries_negative_control(tmp_path, fake, run):
+    fake.ask_sleep = 0.5
+    cfg = {"base_s": 30, "per_entry_s": 10, "max_run_s": 280}
+    root = make_project(tmp_path, fake, [entry(f"E{i}", f"t{i}") for i in range(4)], cfg=cfg)
+
+    _, out = run(root)
+
+    assert out == "scored 4, skipped 0, failed 0\n"
+
+
+def test_budget_scales_with_pending_count_five_entries_fit_where_one_base_would_not(tmp_path, fake, run):
+    fake.ask_sleep = 0.5
+    cfg = {"base_s": 0.3, "per_entry_s": 0.4, "max_run_s": 280}
+    root = make_project(tmp_path, fake, [entry(f"E{i}", f"t{i}") for i in range(5)], cfg=cfg)
+
+    _, out = run(root)
+
+    assert out == "scored 5, skipped 0, failed 0\n"
+
+
+def test_budget_scaled_is_capped_by_max_run_s_negative_control(tmp_path, fake, run):
+    fake.ask_sleep = 0.5
+    cfg = {"base_s": 0.3, "per_entry_s": 0.4, "max_run_s": 0.7}
+    root = make_project(tmp_path, fake, [entry(f"E{i}", f"t{i}") for i in range(5)], cfg=cfg)
+
+    _, out = run(root)
+
+    n = len(scores(root))
+    assert 1 <= n < 5 and out == f"scored {n}, skipped 0, failed 0\n"
+
+
+def test_per_call_timeout_shrinks_to_remaining_budget_with_one_second_floor(tmp_path, fake, run):
+    fake.ask_sleep = 1.6
+    cfg = {"base_s": 0.2, "per_entry_s": 0.2, "timeout_s": 5}
+    root = make_project(tmp_path, fake, cfg=cfg)
+
+    _, out = run(root)
+
+    assert out == "scored 0, skipped 0, failed 1\n" and log_lines(root)[-1].endswith(" conn")
+
+
+def test_per_call_timeout_unshrunk_when_budget_ample_negative_control(tmp_path, fake, run):
+    fake.ask_sleep = 1.6
+    cfg = {"base_s": 30, "per_entry_s": 10, "timeout_s": 5}
+    root = make_project(tmp_path, fake, cfg=cfg)
+
+    _, out = run(root)
+
+    assert out == "scored 1, skipped 0, failed 0\n"
+
+
+def test_non_ascii_token_fails_token_charset_and_is_never_logged_or_sent(tmp_path, fake, run, capsys):
+    bad = "tøken-æøå-123456"
+    root = make_project(tmp_path, fake)
+
+    _, out = run(root, token=bad)
+
+    assert out == "scored 0, skipped 0, failed 1\n"
+    assert log_lines(root)[-1].endswith(" token_charset")
+    assert fake.requests == []
+    blob = "".join(p.read_text() for p in wow_of(root).iterdir() if p.is_file()) + out + capsys.readouterr().err
+    assert bad not in blob and "tøken" not in blob
+
+
+def test_ascii_token_passes_charset_check_negative_control(tmp_path, fake, run):
+    root = make_project(tmp_path, fake)
+
+    _, out = run(root)
+
+    assert out == "scored 1, skipped 0, failed 0\n"
+
+
+def test_empty_token_fails_no_token_not_charset(tmp_path, fake, run):
+    root = make_project(tmp_path, fake)
+
+    _, out = run(root, token="")
+
+    assert out == "scored 0, skipped 0, failed 1\n" and log_lines(root)[-1].endswith(" no_token")
+
+
+def test_truncated_input_tokens_at_ctx_skips_entry_without_score_line_and_logs(tmp_path, fake, run):
+    llama_fake(fake, n_ctx=4096, input_tokens=4096)
+    root = make_project(tmp_path, fake, cfg=LLAMA)
+
+    _, out = run(root)
+
+    assert out == "scored 0, skipped 1, failed 0\n"
+    assert scores(root) == [] and len(fake.asks()) == 1
+    assert log_lines(root)[-1].endswith(" truncated")
+    st = json.loads((wow_of(root) / ".decider-state").read_text())
+    assert st["skipped"][0]["reason"] == "truncated" and st["skipped"][0]["id"] == "D1"
+
+
+def test_truncated_skip_is_not_retried_on_next_run(tmp_path, fake, run):
+    llama_fake(fake, n_ctx=4096, input_tokens=5000)
+    root = make_project(tmp_path, fake, cfg=LLAMA)
+    run(root)
+
+    _, out = run(root)
+
+    assert out == "scored 0, skipped 0, failed 0\n" and len(fake.asks()) == 1
+
+
+def test_input_tokens_below_ctx_is_scored_negative_control(tmp_path, fake, run):
+    llama_fake(fake, n_ctx=4096, input_tokens=4095)
+    root = make_project(tmp_path, fake, cfg=LLAMA)
+
+    _, out = run(root)
+
+    assert out == "scored 1, skipped 0, failed 0\n" and scores(root)[0]["input_tokens"] == 4095
+    assert log_lines(root) == []
+
+
+def test_truncation_one_entry_does_not_stop_later_entries(tmp_path, fake, run):
+    llama_fake(fake, n_ctx=4096, input_tokens=4096)
+    root = make_project(tmp_path, fake, [entry("A", "a"), entry("B", "b")], cfg=LLAMA)
+    run(root)
+    assert scores(root) == []
+    fake.input_tokens = 10
+    dec = wow_of(root) / "decisions.md"
+    dec.write_text(dec.read_text() + entry("C", "c"))
+
+    _, out = run(root)
+
+    assert out == "scored 1, skipped 0, failed 0\n" and [s["id"] for s in scores(root)] == ["C"]
+
+
+def test_studio_profile_ignores_ctx_so_large_input_tokens_still_score(tmp_path, fake, run):
+    fake.input_tokens = 10**6
+    root = make_project(tmp_path, fake)
+
+    _, out = run(root)
+
+    assert out == "scored 1, skipped 0, failed 0\n"
+
+
+def test_max_input_chars_above_three_times_ctx_is_clamped_and_recorded(tmp_path, fake, run):
+    llama_fake(fake, n_ctx=1000)
+    root = make_project(tmp_path, fake, cfg={**LLAMA, "max_input_chars": 100000})
+
+    run(root)
+
+    [s] = scores(root)
+    assert "limit_clamped" in s["cut"]
+
+
+def test_clamped_limit_actually_limits_state_size(tmp_path, fake, run):
+    llama_fake(fake, n_ctx=300)
+    big = entry("D1", "big", extra="word " * 400)
+    root = make_project(tmp_path, fake, [big], cfg={**LLAMA, "max_input_chars": 100000})
+
+    _, out = run(root)
+
+    assert out == "scored 0, skipped 1, failed 0\n" and fake.asks() == []
+    st = json.loads((wow_of(root) / ".decider-state").read_text())
+    assert st["skipped"][0]["reason"] == "too_large"
+
+
+def test_max_input_chars_within_three_times_ctx_is_not_clamped_negative_control(tmp_path, fake, run):
+    llama_fake(fake, n_ctx=1000)
+    root = make_project(tmp_path, fake, cfg={**LLAMA, "max_input_chars": 3000})
+
+    run(root)
+
+    assert "limit_clamped" not in scores(root)[0]["cut"]
+
+
+def test_studio_never_records_limit_clamped(tmp_path, fake, run):
+    root = make_project(tmp_path, fake, cfg={"max_input_chars": 100000})
+
+    run(root)
+
+    assert scores(root)[0]["cut"] == []
+
+
+def test_cfg_hash_is_present_16_hex_and_stable_for_same_config(tmp_path, fake, run):
+    llama_fake(fake)
+    r1 = make_project(tmp_path, fake, cfg=LLAMA, name="a")
+    r2 = make_project(tmp_path, fake, cfg=LLAMA, name="b")
+    run(r1)
+    run(r2)
+
+    c1, c2 = scores(r1)[0]["cfg"], scores(r2)[0]["cfg"]
+
+    assert re.fullmatch(r"[0-9a-f]{16}", c1) and c1 == c2
+
+
+def test_cfg_hash_ignores_timeout_and_budget_fields(tmp_path, fake, run):
+    llama_fake(fake)
+    r1 = make_project(tmp_path, fake, cfg=LLAMA, name="a")
+    r2 = make_project(tmp_path, fake, cfg={**LLAMA, "timeout_s": 7, "base_s": 20, "per_entry_s": 30, "max_run_s": 100}, name="b")
+    run(r1)
+    run(r2)
+
+    assert scores(r1)[0]["cfg"] == scores(r2)[0]["cfg"]
+
+
+@pytest.mark.parametrize("change", [
+    {"model": "kev-4b-7c2ebed9"},
+    {"backend": "studio"},
+    {"host": "::1"},
+    {"prompt_version": "pv2"},
+    {"device_label": "other-gpu"},
+    {"port": "SAME_FAKE_OTHER"},
+])
+def test_cfg_hash_changes_when_identity_field_changes(tmp_path, change, fake, fake2, run):
+    llama_fake(fake)
+    llama_fake(fake2)
+    base = {**LLAMA}
+    r1 = make_project(tmp_path, fake, cfg=base, name="a")
+    run(r1)
+    h0 = scores(r1)[0]["cfg"]
+    if change == {"port": "SAME_FAKE_OTHER"}:
+        r2 = make_project(tmp_path, fake2, cfg=base, name="b")
+    elif "host" in change:
+        cfgs = wd.load_cfg(r1)
+        assert wd.cfg_hash({**cfgs, **change}) != h0
+        return
+    else:
+        r2 = make_project(tmp_path, fake, cfg={**base, **change}, name="b")
+    run(r2)
+
+    assert scores(r2)[0]["cfg"] != h0
+
+
+def test_cfg_hash_function_matches_sha256_of_canonical_config_minus_budget_fields(tmp_path, fake):
+    root = make_project(tmp_path, fake, cfg=LLAMA)
+    cfg = wd.load_cfg(root)
+    keep = {k: v for k, v in cfg.items() if k not in ("timeout_s", "base_s", "per_entry_s", "max_run_s")}
+
+    expect = hashlib.sha256(json.dumps(keep, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
+
+    assert wd.cfg_hash(cfg) == expect
+    assert wd.cfg_hash({**cfg, "timeout_s": 99}) == expect
+
+
+def test_cfg_in_score_line_uses_clamped_max_input_chars(tmp_path, fake, run):
+    llama_fake(fake, n_ctx=1000)
+    r1 = make_project(tmp_path, fake, cfg={**LLAMA, "max_input_chars": 100000}, name="a")
+    r2 = make_project(tmp_path, fake, cfg={**LLAMA, "max_input_chars": 3000}, name="b")
+    run(r1)
+    run(r2)
+
+    assert scores(r1)[0]["cfg"] == scores(r2)[0]["cfg"]

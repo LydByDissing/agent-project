@@ -1,4 +1,4 @@
-# [origin ref=llm-dsl-wkvk1 req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-002,REQ-DECISION-MODEL-003,REQ-DECISION-MODEL-005,REQ-DECISION-MODEL-006,REQ-DECISION-MODEL-008,REQ-DECISION-MODEL-009 c4=sdd_skills/decision_scorer]
+# [origin ref=llm-dsl-wkvk1,llm-dsl-z1eu7 req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-002,REQ-DECISION-MODEL-003,REQ-DECISION-MODEL-005,REQ-DECISION-MODEL-006,REQ-DECISION-MODEL-008,REQ-DECISION-MODEL-009 c4=sdd_skills/decision_scorer]
 #   [intent]Score pending decisions.md entries once per content version with the local SystemOne model over loopback and append hash-chained lines to scores.jsonl, silently and never blocking work.[/intent]
 # [/origin]
 
@@ -18,7 +18,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 WOW = Path("docs") / "ways-of-working"
-MAX_RUN = 5
+MAX_RUN = 50
+CFG_SKIP = ("timeout_s", "base_s", "per_entry_s", "max_run_s")
+CTX_KEYS = (("default_generation_settings", "n_ctx"), ("n_ctx",), ("default_generation_settings", "params", "n_ctx"))
 BACKOFF_S = 600
 HOSTS = ("127.0.0.1", "::1")
 BRIEF_PARTS = (("goal", "Goal"), ("not_in_scope", "Not in scope"), ("when_in_doubt", "When in doubt"))
@@ -207,6 +209,11 @@ def load_cfg(root: Path) -> dict:
             and isinstance(c["timeout_s"], (int, float)) and not isinstance(c["timeout_s"], bool)
             and 0 < c["timeout_s"] <= 120
         )
+        c = {"backend": "studio", "device_label": "", "base_s": 10, "per_entry_s": 10, "max_run_s": 280, **c}
+        ok = ok and c["backend"] in ("llama", "studio") and isinstance(c["device_label"], str)
+        for k in ("base_s", "per_entry_s", "max_run_s"):
+            ok = ok and isinstance(c[k], (int, float)) and not isinstance(c[k], bool) and c[k] > 0
+        ok = ok and c["max_run_s"] <= 290
     except (OSError, ValueError, KeyError, TypeError):
         raise Fail("config")
     if not ok:
@@ -244,7 +251,7 @@ class Client:
         self.cfg = cfg
         self.op = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)
 
-    def call(self, path: str, body=None, auth=True):
+    def call(self, path: str, body=None, auth=True, timeout=None):
         h = {"Authorization": f"Bearer {self.tok}"} if auth else {}
         data = None
         if body is not None:
@@ -252,7 +259,7 @@ class Client:
             h["Content-Type"] = "application/json"
         rq = urllib.request.Request(self.base + path, data=data, headers=h)
         try:
-            with self.op.open(rq, timeout=self.cfg["timeout_s"]) as r:
+            with self.op.open(rq, timeout=timeout or self.cfg["timeout_s"]) as r:
                 if r.status != 200:
                     raise Fail("http")
                 return json.loads(r.read())
@@ -270,19 +277,44 @@ class Client:
         except ValueError:
             raise Fail("json")
 
-    def health(self) -> None:
-        self.call("/api/health", auth=False)
+    def llama(self) -> bool:
+        return self.cfg["backend"] == "llama"
+
+    def health(self, t=None) -> None:
+        self.call("/health" if self.llama() else "/api/health", auth=False, timeout=t)
+
+    def pick(self, t=None) -> tuple:
+        d = self.call("/v1/models", timeout=t)
+        want = self.cfg["model"]
+        try:
+            for m in d["data"]:
+                if "decisions" in m["architecture"]["output_modalities"] and want in ("default", m["id"]):
+                    mid = m["id"]
+                    break
+            else:
+                raise Fail("no_decisions")
+        except (KeyError, TypeError):
+            raise Fail("no_decisions")
+        p = self.call("/props", timeout=t)
+        for path in CTX_KEYS:
+            v = p
+            for k in path:
+                v = v.get(k) if isinstance(v, dict) else None
+            if type(v) is int and v > 0:
+                return mid, v
+        raise Fail("no_ctx")
 
     def device(self):
         d = self.call("/api/settings/systemone")
         v = d.get("loaded_device") if isinstance(d, dict) else None
         return v if isinstance(v, str) else None
 
-    def ask(self, state: str) -> dict:
-        end = time.monotonic() + self.cfg["timeout_s"]
+    def ask(self, state: str, t=None) -> dict:
+        t = t or self.cfg["timeout_s"]
+        end = time.monotonic() + t
         while True:
             try:
-                return self.call("/v1/systemone", {"state": state, "model": self.cfg["model"], "questions": QUESTIONS})
+                return self.call("/v1/systemone", {"state": state, "model": self.cfg["model"], "questions": QUESTIONS}, timeout=max(1, end - time.monotonic()))
             except Fail as x:
                 if str(x) != "loading" or time.monotonic() + LOAD_WAIT_S > end:
                     raise
@@ -305,10 +337,16 @@ def parse_answers(resp: dict) -> dict:
         raise Fail("json")
 
 
-def score_line(e: dict, resp: dict, dev, cfg: dict, state: str, cut: list, flagged: bool, ms: int, now: str, prev: str) -> dict:
+def cfg_hash(cfg: dict) -> str:
+    c = {k: v for k, v in cfg.items() if k not in CFG_SKIP}
+    return sha(json.dumps(c, sort_keys=True, separators=(",", ":")).encode())[:16]
+
+
+def score_line(e: dict, resp: dict, dev, cfg: dict, state: str, cut: list, flagged: bool, ms: int, now: str, prev: str, mid=None) -> dict:
     ans, model, nin = parse_answers(resp)
     return {
-        "id": e["id"], "entry_hash": e["hash"], "time": now, "model": model, "device": dev,
+        "backend": cfg["backend"], "cfg": cfg_hash(cfg),
+        "id": e["id"], "entry_hash": e["hash"], "time": now, "model": mid or model, "device": dev,
         "prompt_version": cfg["prompt_version"], "answers": ans, "input_tokens": nin,
         "latency_ms": ms, "cut": cut, "flagged": flagged, "state": state, "prev": prev,
     }
@@ -421,12 +459,40 @@ def locked(root: Path, now: float, mode: str, env=None) -> tuple:
         rules = (wow / "rules.md").read_text(errors="replace") if (wow / "rules.md").is_file() else ""
         zones = ZONES + "\n" + stop_lines(rules)
         cl = None
+        clamped = False
+        dev = mid = ctx = None
+        t0r = time.monotonic()
+        end = t0r + min(cfg["max_run_s"], cfg["base_s"] + cfg["per_entry_s"] * len(todo))
+        def left() -> float:
+            return max(1, min(cfg["timeout_s"], end - time.monotonic()))
+        def connect():
+            nonlocal cl, dev, mid, ctx, cfg
+            token, port = load_token(root, env)
+            if not token:
+                raise Fail("no_token")
+            if not token.isascii():
+                raise Fail("token_charset")
+            if port != str(cfg["port"]):
+                raise Fail("port_mismatch")
+            cl = Client(cfg, token)
+            cl.health(left())
+            if cl.llama():
+                mid, ctx = cl.pick(left())
+                dev = cfg["device_label"]
+            else:
+                dev = cl.device()
         for e in todo:
             if e["ambiguous"]:
                 skip(e, "ambiguous_id")
                 continue
-            if n >= MAX_RUN:
+            if n >= MAX_RUN or time.monotonic() >= end:
                 break
+            if cfg["backend"] == "llama" and cl is None:
+                connect()
+                if cfg["max_input_chars"] > 3 * ctx:
+                    cfg = {**cfg, "max_input_chars": 3 * ctx}
+                    cl.cfg = cfg
+                    clamped = True
             f = e["fields"]
             args = (e, brief_parts(root, f.get("Brief", "")), zones, rule_text(rules, f.get("Rule used", "")))
             tok = delim(args)
@@ -436,17 +502,12 @@ def locked(root: Path, now: float, mode: str, env=None) -> tuple:
                 continue
             state, texts = res
             if cl is None:
-                token, port = load_token(root, env)
-                if not token:
-                    raise Fail("no_token")
-                if port != str(cfg["port"]):
-                    raise Fail("port_mismatch")
-                cl = Client(cfg, token)
-                cl.health()
-                dev = cl.device()
+                connect()
+            if clamped:
+                cut = cut + ["limit_clamped"]
             t0 = time.monotonic()
             try:
-                resp = cl.ask(state)
+                resp = cl.ask(state, left())
             except Fail as x:
                 if str(x) != "http_ctx":
                     raise
@@ -456,11 +517,15 @@ def locked(root: Path, now: float, mode: str, env=None) -> tuple:
                     continue
                 state, texts = res
                 cut = cut + ["retry_ctx"]
-                resp = cl.ask(state)
+                resp = cl.ask(state, left())
             ms = int((time.monotonic() - t0) * 1000)
+            if ctx is not None and parse_answers(resp)[2] >= ctx:
+                skip(e, "truncated")
+                log_fail(root, st, h, "truncated", iso)
+                continue
             if dev is None:
                 dev = cl.device()
-            line = score_line(e, resp, dev, cfg, state, cut, is_flagged(texts, tok), ms, iso, prev)
+            line = score_line(e, resp, dev, cfg, state, cut, is_flagged(texts, tok), ms, iso, prev, mid)
             prev = sha(append_line(wow / "scores.jsonl", line, partial))
             partial = False
             keys.add((e["id"], e["hash"]))
