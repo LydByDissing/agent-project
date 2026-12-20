@@ -50,6 +50,23 @@ check) and `learn` (turn corrections into rules). Per-project state lives in
 (append-only decision log) and `briefs/`. `/sdd` requires approved guardrails
 before it starts the pipeline.
 
+## Decision model (phase 1)
+
+An optional, record-only scorer rates each entry of `docs/ways-of-working/decisions.md`
+with a local model. It never changes what agents do and agents never read the scores.
+
+- Opt in with `docs/ways-of-working/decider.json` (backend, host, port, model,
+  time budget). Without the file the hook does nothing. The bearer token and
+  port belong in `decider/.env` or the environment, never in git.
+- Two backends: `studio` (Unsloth Studio, uses the model loaded there) and
+  `llama` (the local llama.cpp SYCL container in `decider/`, Intel Arc, loopback
+  only; you build and start it, see `decider/README.md`).
+- A `PostToolUse` hook (`scripts/wow_decider.py hook`, async, 300 s) scores new
+  entries within a time budget that grows with the number of entries.
+- Commands: `python3 scripts/wow_decider.py score` and `... evaluate`.
+- Output: `scores.jsonl`, `decider.log`, `.decider-state` next to the log. Review
+  reports only one line, `Scoring failures: N`.
+
 ## Security review
 
 A security analyst agent (opus, read-only tools) reviews the pipeline twice:
