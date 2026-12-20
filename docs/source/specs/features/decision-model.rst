@@ -73,7 +73,10 @@ Requirements
        scored again; both lines are kept. ``wow_decider.py score`` (catch-up)
        scores any entry that was missed. Entries already reviewed
        (``Reviewed`` not ``pending``) are not scored. A run takes an exclusive
-       non-blocking lock and exits if it is held, scores at most 5 entries,
+       non-blocking lock and exits if it is held, works within a time budget
+       of ``base_s`` plus ``per_entry_s`` per pending entry, capped at
+       ``max_run_s`` (below the hook's timeout), and starts no new entry once
+       the budget is spent,
        writes each line with a single append, and saves the last-seen hash
        once every pending entry is scored or recorded as skipped (ambiguous
        ID, over the size limit after cutting) (THREAT-SDD-SKILLS-064, 068).
@@ -241,13 +244,15 @@ Requirements
    :acceptance: Given ``hooks/hooks.json``, it adds one PostToolUse entry
        with matcher ``Edit|Write|Bash`` running
        ``python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wow_decider.py" hook`` with
-       ``"async": true`` and ``"timeout": 30``. The hook acts only when
+       ``"async": true`` and ``"timeout": 300``; the scorer's own budget
+       (REQ-002) decides how long a run takes. The hook acts only when
        ``$CLAUDE_PROJECT_DIR/docs/ways-of-working/decider.json`` exists and the
        hash of decisions.md differs from the last one it saw. decider.json
        holds ``backend`` (``llama`` or ``studio``), ``host``, ``port``,
        ``model`` (``default`` uses the model the server has loaded),
-       ``device_label``, ``timeout_s``, ``max_input_chars`` and
-       ``prompt_version`` (no URLs or paths). The plugin
+       ``device_label``, ``timeout_s``, ``base_s``, ``per_entry_s``,
+       ``max_run_s``, ``max_input_chars`` and ``prompt_version`` (no URLs
+       or paths). The plugin
        version is bumped by a minor version.
    :non_goal: Does not change Claude Code settings or permissions.
    :c4_component: decision_scorer
@@ -290,14 +295,20 @@ Requirements
        the machine. llama.cpp's SYCL backend is Intel's native path and its
        server already answers the SystemOne decision API.
    :acceptance: Given ``decider/`` in the plugin: a ``Dockerfile`` that
-       starts ``FROM ghcr.io/ggml-org/llama.cpp:server-intel`` pinned by
-       digest and copies in the decision GGUF (from the operator's existing
-       download, never fetched by the build), and a ``compose.yaml`` that
-       publishes only ``127.0.0.1:9931``, passes only the GPU render device,
-       sets ``LLAMA_API_KEY`` from the operator's ``WOW_DECIDER_TOKEN``,
-       disables model downloads (offline), restarts unless stopped, and runs
-       ``llama-server`` with ``--alias``, ``--parallel 1`` and a 4,096-token
-       context, batch and ubatch on the SYCL device. ``GET /v1/models``
+       starts ``FROM`` the operator's SYCL image, built from current
+       llama.cpp with Intel's recipe (``.devops/intel.Dockerfile``,
+       ``GGML_SYCL_F16=ON``) and pinned by image id, and copies in the
+       decision GGUF from the operator's existing download, checked against
+       its sha256 (never fetched by the build); and a ``compose.yaml``
+       following Intel's guide: ``init``, only the GPU's render node and card
+       device, ``ONEAPI_DEVICE_SELECTOR=level_zero:0``,
+       ``ZES_ENABLE_SYSMAN=1``, published only on ``127.0.0.1:9931``,
+       ``LLAMA_API_KEY`` from the operator's ``WOW_DECIDER_TOKEN`` (ASCII),
+       no outbound network, offline, restart unless stopped, and
+       ``llama-server`` with ``--alias``, ``-ngl 99 --split-mode none
+       --main-gpu 0``, ``--parallel 1``, flash attention, and context, batch
+       and ubatch all equal (default 4,096: a decision model reads the whole
+       payload in one ubatch). ``GET /v1/models``
        lists the model with a ``decisions`` output modality. On the dry-run
        fixture, two full runs give identical answers, every entry is scored
        with no 503 or device loss, and the median time per entry is under

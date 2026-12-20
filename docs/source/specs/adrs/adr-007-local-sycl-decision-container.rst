@@ -18,9 +18,19 @@ ADR-007: Serve the Decision Model from a Local llama.cpp SYCL Container
    Studio starts it with a 16,384-token context and ubatch.
 
    **Decision**: Run current llama.cpp with the SYCL backend in a local
-   container (``ghcr.io/ggml-org/llama.cpp:server-intel``, pinned by digest)
+   container built with Intel's recipe (``.devops/intel.Dockerfile``,
+   ``GGML_SYCL_F16=ON``), as the operator ran llama.cpp on this card before,
    with the decision GGUF baked in, published only on ``127.0.0.1:9931``,
-   with a 4,096-token context, batch and ubatch. The scorer talks to it with
+   started the way Intel's guide says (``--init``, only the B50's render and
+   card devices, one Level Zero device, ``-ngl 99 --split-mode none``) with a
+   4,096-token context, batch and ubatch.
+
+   **Measured** (2026-12-20, kev-4b, B50): ``/v1/models`` lists
+   ``decisions``; 20 of 20 calls succeeded; median 4.0 s per entry (max
+   7.2 s); answers identical across runs after rounding; clean stop in
+   under 1 s; warm start 16 s, first start about 165 s. A first attempt with
+   the prebuilt image, all of ``/dev/dri`` and no ``--init`` hung the driver
+   when stopped. The scorer talks to it with
    the ``llama`` backend profile; Studio remains the ``studio`` profile.
 
    **Rationale**: SYCL is Intel's native GPU path and avoids Vulkan. The
