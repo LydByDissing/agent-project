@@ -778,10 +778,10 @@ Threats
 
 .. threat:: Repo config can redirect the token to other local endpoints
    :id: THREAT-SDD-SKILLS-059
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: d356a05c
-   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"; run=d356a05c decided_by=operator at=2026-12-20T12:19:06Z answer="Confirm all 8 (Recommended)"
    :stride: S/I/E
    :c4_scope: decision_scorer
    :severity: med
@@ -790,12 +790,14 @@ Threats
 
    url, health_url and settings_url come from repo-controlled decider.json; any loopback port and path is allowed and the Bearer token goes with each call, so a cloned repo or merged change can aim them at another local service or Studio admin endpoints, sending token and entry text there; WOW_DECIDER_TOKEN in the env makes every repo with decider.json opt in. Anchor: ``docs/source/specs/features/decision-model.rst:209``. Design review 1 of run d356a05c (F-001).
 
+   Evidence (post review 1, run d356a05c): mitigation ``scripts/wow_decider.py:311`` (fixed /v1/models path per backend profile); sabotage (path changed) made the llama-profile scoring test fail; real tree clean.
+
 .. threat:: Redirects or host tricks leak the token off loopback
    :id: THREAT-SDD-SKILLS-060
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: d356a05c
-   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"; run=d356a05c decided_by=operator at=2026-12-20T12:19:06Z answer="Confirm all 8 (Recommended)"
    :stride: I/S
    :c4_scope: decision_scorer
    :severity: med
@@ -804,12 +806,14 @@ Threats
 
    The loopback allowlist checks only the configured URL; urllib follows 301/302/303 redirects and re-sends Authorization, so a loopback responder can redirect to an outside host and leak the token; 'localhost' depends on name resolution and userinfo/bracket forms can mislead a naive host check. Anchor: ``docs/source/specs/features/decision-model.rst:129``. Design review 1 of run d356a05c (F-002).
 
+   Evidence (post review 1, run d356a05c): mitigation ``scripts/wow_decider.py:28``; covering test ``tests/test_wow_decider.py::test_config_non_loopback_host_is_refused_and_nothing_sent[localhost]``; sabotage in a throwaway worktree made it fail; real tree clean.
+
 .. threat:: Agent can read the decision-model token from .env
    :id: THREAT-SDD-SKILLS-061
-   :status: open
+   :status: noted
    :decided_by: operator
    :run: d356a05c
-   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"; run=d356a05c decided_by=operator at=2026-12-20T12:19:52Z answer="Note + follow-up issues (Recommended)"
    :stride: I/E
    :c4_scope: decision_scorer
    :severity: med
@@ -820,10 +824,10 @@ Threats
 
 .. threat:: Score files and review times can be tampered with
    :id: THREAT-SDD-SKILLS-062
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: d356a05c
-   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"; run=d356a05c decided_by=operator at=2026-12-20T12:19:06Z answer="Confirm all 8 (Recommended)"
    :stride: T/R
    :c4_scope: decision_scorer
    :severity: med
@@ -832,12 +836,14 @@ Threats
 
    scores.jsonl, the last-seen hash and decider.log are writable project files; the judged agent or another process can add, remove or back-date score lines, and review time comes from agent-set git commit dates, poisoning the evaluation that gates phase 2. Anchor: ``docs/source/specs/features/decision-model.rst:183``. Design review 1 of run d356a05c (F-004).
 
+   Evidence (post review 1, run d356a05c): mitigation ``scripts/wow_decider.py:630``; covering test ``tests/test_wow_decider_eval.py::test_evaluate_chain_break_reported_at_first_bad_line_and_later_lines_left_out``; sabotage in a throwaway worktree made it fail; real tree clean.
+
 .. threat:: Scores readable before review through Bash or Grep
    :id: THREAT-SDD-SKILLS-063
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: d356a05c
-   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"; run=d356a05c decided_by=operator at=2026-12-20T12:19:06Z answer="Confirm all 8 (Recommended)"
    :stride: I
    :c4_scope: ways_of_working_skill
    :severity: low
@@ -846,12 +852,14 @@ Threats
 
    Hiding relies on a proposed Read deny only; the agent can still cat/grep scores.jsonl through Bash or Grep, and the deny is a proposal, so a pre-review score can steer later entries and spoil the evaluation. Anchor: ``docs/source/specs/features/decision-model.rst:113``. Design review 1 of run d356a05c (F-005).
 
+   Evidence (post review 1, run d356a05c): mitigation ``skills/ways-of-working/SKILL.md:104``; covering test ``tests/test_decision_model_wiring.py::test_skill_hidden_scores_rule``; sabotage in a throwaway worktree made it fail; real tree clean.
+
 .. threat:: Hook runs race, truncate or overload on every tool call
    :id: THREAT-SDD-SKILLS-064
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: d356a05c
-   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"; run=d356a05c decided_by=operator at=2026-12-20T12:19:06Z answer="Confirm all 8 (Recommended)"
    :stride: D/T
    :c4_scope: decision_scorer
    :severity: low
@@ -860,12 +868,14 @@ Threats
 
    The hook starts Python on every Edit, Write and Bash call; parallel async runs can race on the last-seen hash and scores.jsonl (double scoring, interleaved or truncated lines), the 30 s timeout can kill a run mid-write, and many pending entries may never finish while loading the GPU. Anchor: ``docs/source/specs/features/decision-model.rst:204``. Design review 1 of run d356a05c (F-006).
 
+   Evidence (post review 1, run d356a05c): mitigation ``scripts/wow_decider.py:452``; covering test ``tests/test_wow_decider.py::test_score_with_state_lock_already_held_exits_without_scoring``; sabotage in a throwaway worktree made it fail; real tree clean.
+
 .. threat:: Entry text steers the model's answers
    :id: THREAT-SDD-SKILLS-065
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: d356a05c
-   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"; run=d356a05c decided_by=operator at=2026-12-20T12:19:06Z answer="Confirm all 8 (Recommended)"
    :stride: T
    :c4_scope: decision_scorer
    :severity: low
@@ -874,12 +884,14 @@ Threats
 
    Fixed questions do not stop entry text from steering answers (e.g. claiming the operator already agreed), lowering would_correct for that entry; in phase 1 this skews evaluation and later the agent could lower review priority of its own risky choices. Anchor: ``docs/source/specs/features/decision-model.rst:150``. Design review 1 of run d356a05c (F-007).
 
+   Evidence (post review 1, run d356a05c): mitigation ``scripts/wow_decider.py:59``; covering test ``tests/test_wow_decider.py::test_flagged_entry_with_injection_or_delimiter_text_sets_flag[ignore``; sabotage in a throwaway worktree made it fail; real tree clean.
+
 .. threat:: Unchecked, clashing decision entry IDs
    :id: THREAT-SDD-SKILLS-066
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: d356a05c
-   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T15:50:16Z answer="Add all as requirements (Recommended)"; run=d356a05c decided_by=operator at=2026-12-20T13:56:21Z answer="Fix all in one round (Recommended)"
    :stride: T/R
    :c4_scope: ways_of_working_skill
    :severity: low
@@ -888,12 +900,14 @@ Threats
 
    Entry IDs are agent-written and unchecked: the first new entry is 2026-12-19-07 followed by -04, -05, -06; duplicate or clashing IDs (with position-derived IDs of older entries) make scores, reviews and evaluation point at the wrong entry. Anchor: ``docs/ways-of-working/decisions.md:38``. Design review 1 of run d356a05c (F-008).
 
+   Evidence: mitigated with THREAT-SDD-SKILLS-078 and 079 (shared ID derivation and extraction, ambiguous entries counted in evaluate).
+
 .. threat:: Repo-chosen loopback port receives the decision-model token
    :id: THREAT-SDD-SKILLS-067
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: d356a05c
-   :decisions: run=d356a05c decided_by=operator at=2026-12-19T16:21:11Z answer="Add requirements (Recommended)"
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T16:21:11Z answer="Add requirements (Recommended)"; run=d356a05c decided_by=operator at=2026-12-20T12:19:06Z answer="Confirm all 8 (Recommended)"
    :stride: S/I
    :c4_scope: decision_scorer
    :severity: med
@@ -902,12 +916,14 @@ Threats
 
    THREAT-SDD-SKILLS-059 only partly closed: the port still comes from repo-controlled decider.json and a global WOW_DECIDER_TOKEN opts in every repo with decider.json, so a cloned or merged decider.json can send the Bearer token and entry text to any loopback port (SSH or kubectl port-forward, local proxy), reaching another service and possibly leaving the machine. Anchor: ``docs/source/specs/features/decision-model.rst:139``. Design review 2 of run d356a05c (F-001).
 
+   Evidence (post review 1, run d356a05c): mitigation ``scripts/wow_decider.py:500``; covering test ``tests/test_wow_decider.py::test_token_port_mismatch_with_config_sends_nothing``; sabotage in a throwaway worktree made it fail; real tree clean.
+
 .. threat:: Unscorable entries make every tool call re-run scoring
    :id: THREAT-SDD-SKILLS-068
-   :status: open
+   :status: noted
    :decided_by: operator
    :run: d356a05c
-   :decisions: run=d356a05c decided_by=operator at=2026-12-19T16:21:11Z answer="Add requirements (Recommended)"
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T16:21:11Z answer="Add requirements (Recommended)"; run=d356a05c decided_by=operator at=2026-12-20T13:56:21Z answer="Note + follow-up, close (Recommended)"
    :stride: D
    :c4_scope: decision_scorer
    :severity: low
@@ -916,12 +932,14 @@ Threats
 
    The last-seen hash is saved only after every pending entry is scored; an entry that can never be scored (ambiguous ID, model down, always over the timeout) keeps it unsaved, so every Edit, Write and Bash call starts a scoring run and, while the model is down, adds a decider.log line, growing load and log without limit. Anchor: ``docs/source/specs/features/decision-model.rst:76``. Design review 2 of run d356a05c (F-002).
 
+   Unscorable entries are skipped (ambiguous, too_large, truncated, ctx, proven per-entry failures) with back-off; residual recovery gaps THREAT-SDD-SKILLS-084/085, follow-up llm-dsl-qy314.
+
 .. threat:: Delimiter breakout and unspecified handling of flagged entries
    :id: THREAT-SDD-SKILLS-069
-   :status: open
+   :status: mitigated
    :decided_by: operator
    :run: d356a05c
-   :decisions: run=d356a05c decided_by=operator at=2026-12-19T16:21:11Z answer="Add requirements (Recommended)"
+   :decisions: run=d356a05c decided_by=operator at=2026-12-19T16:21:11Z answer="Add requirements (Recommended)"; run=d356a05c decided_by=operator at=2026-12-20T12:19:06Z answer="Confirm all 8 (Recommended)"
    :stride: T
    :c4_scope: decision_scorer
    :severity: low
@@ -929,6 +947,8 @@ Threats
    :links: REQ-DECISION-MODEL-006, REQ-DECISION-MODEL-007
 
    THREAT-SDD-SKILLS-065: fixed delimiter strings with no rule for text containing the closing delimiter let agent-written text end the data block early; the flag heuristic is readable plugin code the agent can avoid; and whether flagged entries count toward the phase-2 rule is unspecified. Anchor: ``docs/source/specs/features/decision-model.rst:169``. Design review 2 of run d356a05c (F-003).
+
+   Evidence (post review 1, run d356a05c): mitigation ``scripts/wow_decider.py:163``; covering test ``tests/test_wow_decider.py::test_state_delimiter_differs_between_entries``; sabotage in a throwaway worktree made it fail; real tree clean.
 
 .. threat:: Port and token may come from different sources
    :id: THREAT-SDD-SKILLS-070
@@ -1041,3 +1061,125 @@ Threats
    :links: REQ-DECISION-MODEL-010
 
    The fallback build uses unpinned local llama.cpp source and unpinned base images, skipping REQ-010's pinning, and no container hardening (user, capabilities, read-only filesystem) is specified despite GPU device access. Anchor: ``docs/source/specs/adrs/adr-007-local-sycl-decision-container.rst:41``. Design review 4 of run d356a05c (F-006).
+
+.. threat:: Duplicate IDs remove entries from evaluation counts
+   :id: THREAT-SDD-SKILLS-078
+   :status: mitigated
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-20T13:56:21Z answer="Fix all in one round (Recommended)"
+   :stride: T/R
+   :c4_scope: decision_scorer
+   :severity: med
+   :mitigation: Count ambiguous reviewed entries per group in evaluate (with how many were corrected) like skipped entries, and report ambiguous IDs in decisions.md on their own line.
+   :links: REQ-DECISION-MODEL-001, REQ-DECISION-MODEL-002, REQ-DECISION-MODEL-007
+
+   THREAT-SDD-SKILLS-071/066: entries sharing an ID are both skipped as ambiguous_id, and evaluate drops them from the reviewed set and from the 'skipped or never scored' and corrected counts, so adding a duplicate ID lets the agent silently remove chosen risky entries from the phase-2 numbers. Anchor: ``scripts/wow_decider.py:717``. Post-implementation review 1 of run d356a05c (F-001).
+
+   Evidence (post review, run d356a05c): ``scripts/wow_decider.py:745-748`` counts and prints ambiguous reviewed entries; tests in ``tests/test_wow_decider_postfix.py``; sabotage (amb = [], report disabled) made 4 tests fail; real tree clean.
+
+.. threat:: Scorer and log checker derive IDs differently
+   :id: THREAT-SDD-SKILLS-079
+   :status: mitigated
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-20T13:56:21Z answer="Fix round 2 (Recommended)"
+   :stride: T/R
+   :c4_scope: decision_scorer
+   :severity: low
+   :mitigation: Use one shared ID derivation function in scorer and checker, and test an ID-less entry following a written ID on the same date.
+   :links: REQ-DECISION-MODEL-001
+
+   THREAT-SDD-SKILLS-066: the scorer derives a missing ID from same-date position while the log checker uses highest NN + 1, so the two disagree (e.g. -05, none, -02 passes the checker but the scorer marks two entries ambiguous, and the reverse fails the checker while the scorer sees no clash). Anchor: ``scripts/wow_decider.py:100``. Post-implementation review 1 of run d356a05c (F-002).
+
+   Evidence (post review, run d356a05c, fix rounds 1-2): shared ``derive_ids``/``id_field``/``split_entries`` in ``scripts/wow_decider.py:102``, used by scorer and log checker; sabotage (id_field returns None) made 27 tests fail in ``tests/test_wow_decider_postfix2.py`` and ``tests/test_ways_of_working_log.py``. Free-form IDs are accepted by the scorer but rejected by the checker for new entries, so committed logs cannot hold them.
+
+.. threat:: Token in the agent's environment allows direct model probing
+   :id: THREAT-SDD-SKILLS-080
+   :status: noted
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-20T13:56:21Z answer="Note + follow-up issues (Recommended)"
+   :stride: I/T
+   :c4_scope: decision_scorer
+   :severity: med
+   :mitigation: Recommend a user-level token file outside the project and the agent's environment, read only by the scorer; state in the skill that an env-var token is readable by the agent; propose deny patterns for env/printenv where feasible.
+   :links: REQ-DECISION-MODEL-005, REQ-DECISION-MODEL-004
+
+   THREAT-SDD-SKILLS-061: the docs recommend WOW_DECIDER_TOKEN in the operator's environment, which the agent's Bash inherits and can read via env/printenv (deny proposals cover only .env files); with the token the agent can call /v1/systemone directly and iterate wording to lower would_correct, undermining THREAT-065. Anchor: ``README.md:60``. Post-implementation review 1 of run d356a05c (F-003).
+
+   README now recommends the project-root .env and warns that an env-var token is readable by the agent (b54b371); the skill half is follow-up llm-dsl-oktt1.
+
+.. threat:: Second context-window failure stalls later entries
+   :id: THREAT-SDD-SKILLS-081
+   :status: noted
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-20T13:56:21Z answer="Note + follow-up, close (Recommended)"
+   :stride: D/T
+   :c4_scope: decision_scorer
+   :severity: low
+   :mitigation: On a second http_ctx, skip the entry (reason ctx, recorded and logged once) and continue with the next entry.
+   :links: REQ-DECISION-MODEL-002, REQ-DECISION-MODEL-006
+
+   THREAT-SDD-SKILLS-068/076: a second http_ctx failure on the context-window retry is not caught, so it fails the whole run with back-off without saving last_hash; every later run fails on the same entry first and pending entries after it are never scored. Anchor: ``scripts/wow_decider.py:544``. Post-implementation review 1 of run d356a05c (F-004).
+
+   Fix rounds 1-3 (run d356a05c): second context failure skipped; per-entry failures charged only with proof the server can score (sabotage made 6 tests fail). Residuals THREAT-SDD-SKILLS-084/085, follow-up llm-dsl-qy314.
+
+.. threat:: Device-label changes split series unflagged
+   :id: THREAT-SDD-SKILLS-082
+   :status: mitigated
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-20T13:56:21Z answer="Fix all in one round (Recommended)"
+   :stride: T/R
+   :c4_scope: decision_scorer
+   :severity: low
+   :mitigation: Key the change report by model and prompt_version only, listing each device_label, backend or cfg change with line number, and warn when reviewed entries span more than one device label.
+   :links: REQ-DECISION-MODEL-007, REQ-DECISION-MODEL-009
+
+   THREAT-SDD-SKILLS-072: groups and the series-change report are both keyed by device, so a device_label change starts a new series reported as 'no change' and never shown; relabelling can still split corrections below the 30 threshold unflagged. Anchor: ``scripts/wow_decider.py:730``. Post-implementation review 1 of run d356a05c (F-005).
+
+   Evidence (post review, run d356a05c): ``scripts/wow_decider.py:866-884`` reports device_label/backend/cfg changes per (model, prompt_version) and warns on several device labels; sabotage (warning removed) made the device test in ``tests/test_wow_decider_postfix.py`` fail.
+
+.. threat:: Overridable container pins; model provenance not recorded
+   :id: THREAT-SDD-SKILLS-083
+   :status: noted
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-20T12:19:06Z answer="Note + follow-up issues (Recommended)"
+   :stride: T/R
+   :c4_scope: decision_scorer
+   :severity: low
+   :mitigation: Hardcode the pins or derive the alias from MODEL_SHA256; verify the base id in the build or a wrapper script; expose image id and GGUF sha, record them per score line and group evaluate by them.
+   :links: REQ-DECISION-MODEL-010, REQ-DECISION-MODEL-007
+
+   THREAT-SDD-SKILLS-073/077: FROM uses a mutable local tag and BASE_ID is only a label; MODEL_FILE/MODEL_SHA256 are overridable build args while the alias kev-4b-7c2ebed9 is fixed, so a different base or GGUF can be served under the same model id, and no image id or GGUF hash is recorded in score lines. Anchor: ``decider/Dockerfile:12``. Post-implementation review 1 of run d356a05c (F-006).
+
+.. threat:: Timing-out head entry starves later entries
+   :id: THREAT-SDD-SKILLS-084
+   :status: noted
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-20T13:56:21Z answer="Note + follow-up, close (Recommended)"
+   :stride: D
+   :c4_scope: decision_scorer
+   :severity: med
+   :mitigation: Cap each request at its per-entry share of the budget (min(timeout_s, per_entry_s plus slack)) or try previously failed entries after fresh ones; test that a later pending entry is scored when the head entry times out.
+   :links: REQ-DECISION-MODEL-002, REQ-DECISION-MODEL-006
+
+   Residual of THREAT-SDD-SKILLS-081 after fix round 3: left() gives the first entry the whole remaining run budget (up to timeout_s), so a head entry that keeps timing out can exhaust the budget before a later entry proves the server; the run raises run-level and in file order this repeats every run, so later entries are never scored. Anchor: ``scripts/wow_decider.py:557``. Post-implementation review 1, fix round 3 re-review, run d356a05c. Follow-up llm-dsl-qy314.
+
+.. threat:: Entry-failure counts reset too eagerly
+   :id: THREAT-SDD-SKILLS-085
+   :status: noted
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-20T13:56:21Z answer="Note + follow-up, close (Recommended)"
+   :stride: D
+   :c4_scope: decision_scorer
+   :severity: low
+   :mitigation: Reset only counts of entries whose failure in the faulting run was not proven to be their own, or keep counts across an unproven single-entry fault; otherwise document the 3-consecutive-proven-failures requirement.
+   :links: REQ-DECISION-MODEL-002, REQ-DECISION-MODEL-006
+
+   Residual of THREAT-SDD-SKILLS-081: entry_fails is cleared on every run-level fault, so an entry charged once becomes the only pending entry next run, raises run-level and resets its count; the 3-strike skip is rarely reached and each hook run adds a failing request and a 600 s back-off that delays new entries. Anchor: ``scripts/wow_decider.py:675``. Post-implementation review 1, fix round 3 re-review, run d356a05c. Follow-up llm-dsl-qy314.

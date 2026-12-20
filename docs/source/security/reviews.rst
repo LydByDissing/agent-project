@@ -159,3 +159,12 @@ Run 4664df0d base: ``508b2ec``, confirmed by the operator 2026-12-19 (main HEAD 
      - -
      - 6 (F-001..006, THREAT-SDD-SKILLS-072..077)
      - all 6 noted (operator), fixes to be implemented in the container and scorer; reset 3 docs (ADR-007, REQ-010) reviewed; planning may proceed; not reviewed: none
+   * - d356a05c
+     - post
+     - 1
+     - 9736343
+     - 5c690e0..3a381d3
+     - bf6d1f98556ff8bef5b62ffbe05b8aebf78a7fb7ccdd2f95a6b08a385f3f3439
+     - docs/source/security/\*\*=accepted .claude-plugin/plugin.json=accepted decider/Dockerfile=accepted decider/README.md=accepted decider/compose.yaml=accepted docs/ways-of-working/rules.md=accepted hooks/hooks.json=accepted skills/rules/RULES.md=accepted skills/ways-of-working/SKILL.md=accepted skills/ways-of-working/templates.md=accepted
+     - 11 (SP-01..06 + 5 re-review, THREAT-SDD-SKILLS-078..085)
+     - 059, 060, 062..067, 069, 078, 079, 082 mitigated (operator confirmed, sabotage evidence); 061, 068, 070..077, 080, 081, 083..085 noted (follow-ups llm-dsl-mwf29, llm-dsl-oktt1, llm-dsl-qy314); fix rounds 3/3; not reviewed: test diffs (~122 KB, budget)
