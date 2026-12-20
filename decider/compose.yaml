@@ -1,0 +1,45 @@
+# [origin ref=llm-dsl-2p4rb req=REQ-DECISION-MODEL-010,REQ-DECISION-MODEL-005 c4=sdd_skills/decision_scorer] [intent]Run the decision container the way Intel's guide says: --init, only the B50 render and card nodes, loopback-only port, no secrets in the plugin tree, hardened[/intent] [/origin]
+#
+# Start:  docker compose --env-file "$WOW_DECIDER_ENV" -f decider/compose.yaml up -d
+# --env-file is used only to *interpolate* WOW_DECIDER_TOKEN below; the rest of
+# your project .env is NOT passed into the container (an env_file: would pass it all).
+services:
+  wow-decider:
+    image: wow-decider:kev-4b-7c2ebed9
+    container_name: wow-decider
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9931:8080"
+    devices:
+      - /dev/dri/renderD128:/dev/dri/renderD128
+      - /dev/dri/card1:/dev/dri/card1
+    # Container runs as uid 10001; the nodes are root:render (render) and
+    # root:video (card). Find yours: stat -c %g /dev/dri/renderD128 /dev/dri/card1
+    group_add:
+      - "${DECIDER_RENDER_GID:-991}"
+      - "${DECIDER_VIDEO_GID:-44}"
+    environment:
+      ONEAPI_DEVICE_SELECTOR: "level_zero:0"
+      ZES_ENABLE_SYSMAN: "1"
+      HF_HUB_OFFLINE: "1"
+      LLAMA_API_KEY: "${WOW_DECIDER_TOKEN:?set WOW_DECIDER_TOKEN (ASCII) in the file passed with --env-file}"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,mode=1777,size=512m
+    networks: [decider]
+
+# Dedicated bridge with a fixed name and subnet so the operator's DOCKER-USER
+# egress rule (README, "Block outbound traffic") can match it. Compose cannot
+# block egress itself: an `internal: true` network also kills the published port.
+networks:
+  decider:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: br-decider
+    ipam:
+      config:
+        - subnet: 172.29.99.0/24

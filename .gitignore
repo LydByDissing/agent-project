@@ -38,3 +38,4 @@ Thumbs.db
 docs/ways-of-working/scores.jsonl
 docs/ways-of-working/decider.log
 docs/ways-of-working/.decider-state
+decider/.env
