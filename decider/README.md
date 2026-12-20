@@ -110,16 +110,21 @@ containers:
   the only container that publishes a port, `127.0.0.1:9931`, and forwards TCP to
   `wow-decider:8080` (`proxy.conf`). It holds no model, key or data at rest.
 
-Verify. The model container must have no route out, while the API still answers
-through the proxy (step 5):
+Requires Docker Engine 26 or newer: older engines forward external DNS lookups
+from internal networks to the host resolver, which is an outbound channel
+(`docker version --format '{{.Server.Version}}'`).
+
+Verify. The model container must have no route out and resolve no external
+names, while the API still answers through the proxy (step 5):
 
 ```bash
 docker exec wow-decider bash -c '
   timeout 5 bash -c "exec 3<>/dev/tcp/127.0.0.1/8080" || { echo "CHECK BROKEN (loopback control failed)"; exit 2; }
-  timeout 5 bash -c "exec 3<>/dev/tcp/1.1.1.1/443" && echo EGRESS-OPEN || echo blocked'
+  timeout 5 bash -c "exec 3<>/dev/tcp/1.1.1.1/443" && echo EGRESS-OPEN || echo blocked
+  getent hosts example.com >/dev/null && echo DNS-OPEN || echo "dns blocked"'
 ```
 
-It must print `blocked` (bash reports `Network is unreachable`). Use `bash`, not
+It must print `blocked` (bash reports `Network is unreachable`) and `dns blocked`. Use `bash`, not
 `sh`: in this image `sh` is `dash`, which has no `/dev/tcp`, so an `sh` check
 prints `blocked` even when traffic flows. The loopback control makes a broken
 check fail loudly.

@@ -477,3 +477,17 @@ def test_compose_keeps_gpu_kernel_cache_on_the_sycl_cache_volume():
     c = (ROOT / "decider/compose.yaml").read_text()
     assert 'XDG_CACHE_HOME: "/tmp/sycl-cache"' in c
     assert "/tmp/sycl-cache" in c.split("volumes:")[1] if "volumes:" in c else False
+
+
+def _readme_egress_check_ok(r: str) -> bool:
+    return ("Docker Engine 26 or newer" in r
+            and 'getent hosts example.com >/dev/null && echo DNS-OPEN || echo "dns blocked"' in r)
+
+
+def test_decider_readme_requires_docker_26_and_checks_external_dns():
+    assert _readme_egress_check_ok((ROOT / "decider/README.md").read_text())
+
+
+def test_negative_control_readme_without_dns_check_is_detected():
+    r = (ROOT / "decider/README.md").read_text().replace("getent hosts example.com", "true")
+    assert not _readme_egress_check_ok(r)
