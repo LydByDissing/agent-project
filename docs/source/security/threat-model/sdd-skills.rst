@@ -1183,3 +1183,19 @@ Threats
    :links: REQ-DECISION-MODEL-002, REQ-DECISION-MODEL-006
 
    Residual of THREAT-SDD-SKILLS-081: entry_fails is cleared on every run-level fault, so an entry charged once becomes the only pending entry next run, raises run-level and resets its count; the 3-strike skip is rarely reached and each hook run adds a failing request and a 600 s back-off that delays new entries. Anchor: ``scripts/wow_decider.py:675``. Post-implementation review 1, fix round 3 re-review, run d356a05c. Follow-up llm-dsl-qy314.
+
+.. threat:: DNS from the internal network on old Docker engines
+   :id: THREAT-SDD-SKILLS-086
+   :status: mitigated
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-20T17:12:35Z answer="Add README check, mark mitigated (Recommended)"
+   :stride: I
+   :c4_scope: decision_scorer
+   :severity: low
+   :mitigation: Document a minimum Docker Engine version (26+) or set dns to an unroutable resolver for wow-decider, and add an external-name DNS check to the README verification.
+   :links: REQ-DECISION-MODEL-010, REQ-DECISION-MODEL-005
+
+   The internal: true network blocks routed TCP/UDP but the model container still reaches Docker's embedded DNS at 127.0.0.11; Docker engines older than v26 forward external lookups from internal networks to the host resolver, leaving a DNS-based outbound channel, and the README section 7 check only tests TCP to 1.1.1.1. Anchor: ``decider/compose.yaml:41``. Post-implementation review 2 of run d356a05c (F-001). Verified on the operator's host: Docker Engine 29.1.3; example.com does not resolve inside wow-decider.
+
+   Evidence (post review 2, run d356a05c): ``decider/README.md`` section 7 requires Docker Engine 26+ and checks external DNS from wow-decider; tests ``tests/test_decision_model_wiring.py::test_decider_readme_requires_docker_26_and_checks_external_dns`` with a negative control; on the operator's host (Engine 29.1.3) the check prints ``blocked`` and ``dns blocked``.

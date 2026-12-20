@@ -168,3 +168,12 @@ Run 4664df0d base: ``508b2ec``, confirmed by the operator 2026-12-19 (main HEAD 
      - docs/source/security/\*\*=accepted .claude-plugin/plugin.json=accepted decider/Dockerfile=accepted decider/README.md=accepted decider/compose.yaml=accepted docs/ways-of-working/rules.md=accepted hooks/hooks.json=accepted skills/rules/RULES.md=accepted skills/ways-of-working/SKILL.md=accepted skills/ways-of-working/templates.md=accepted
      - 11 (SP-01..06 + 5 re-review, THREAT-SDD-SKILLS-078..085)
      - 059, 060, 062..067, 069, 078, 079, 082 mitigated (operator confirmed, sabotage evidence); 061, 068, 070..077, 080, 081, 083..085 noted (follow-ups llm-dsl-mwf29, llm-dsl-oktt1, llm-dsl-qy314); fix rounds 3/3; not reviewed: test diffs (~122 KB, budget)
+   * - d356a05c
+     - post
+     - 2
+     - 9736343
+     - 3a381d3..9107ebc
+     - aedc2c102242c13d55a215c4a61d04528176e052ca3d2194d87203cb304a374e
+     - docs/source/security/\*\*=accepted .claude-plugin/plugin.json=accepted decider/Dockerfile=accepted decider/README.md=accepted decider/compose.yaml=accepted decider/proxy.conf=accepted docs/ways-of-working/rules.md=accepted hooks/hooks.json=accepted scripts/security_gate_lib.py=accepted skills/rules/RULES.md=accepted skills/ways-of-working/SKILL.md=accepted skills/ways-of-working/templates.md=accepted tests/test_security_gate_reviews_escape.py=accepted
+     - 1 (SP2-01, THREAT-SDD-SKILLS-086)
+     - delta review after post 1: Docker-network egress (internal network + pinned hardened nginx proxy), honest egress and DNS checks, kernel cache volume, #17 gate fix merged from main; 086 mitigated (operator, Engine 29.1.3 verified); protected paths accepted; not reviewed: none
