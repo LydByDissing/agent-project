@@ -7,6 +7,7 @@ import fcntl
 import hashlib
 import http.client
 import json
+import math
 import os
 import re
 import subprocess
@@ -23,6 +24,10 @@ CFG_SKIP = ("timeout_s", "base_s", "per_entry_s", "max_run_s")
 CTX_KEYS = (("default_generation_settings", "n_ctx"), ("n_ctx",), ("default_generation_settings", "params", "n_ctx"))
 BACKOFF_S = 600
 HOSTS = ("127.0.0.1", "::1")
+BASELINE = "Qwen/Qwen3-0.6B"
+NOT_RUN = "not run (baseline model not served here; loading it is a Stop action)"
+CONF = {"low": 0, "medium": 1, "high": 2}
+DECISIONS = "docs/ways-of-working/decisions.md"
 BRIEF_PARTS = (("goal", "Goal"), ("not_in_scope", "Not in scope"), ("when_in_doubt", "When in doubt"))
 LOAD_WAIT_S = 5
 ZONES = (
@@ -546,10 +551,213 @@ def locked(root: Path, now: float, mode: str, env=None) -> tuple:
     return n, ns, nf
 
 
+def git_text(root: Path, args: list) -> str:
+    try:
+        r = subprocess.run(["git", *args], cwd=root, capture_output=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        raise Fail("git")
+    if r.returncode != 0:
+        raise Fail("git")
+    return r.stdout.decode(errors="replace")
+
+
+def review_info(root: Path) -> dict:
+    out = {}
+    seen = {}
+    log = git_text(root, ["log", "--reverse", "--format=%H %ct", "--", DECISIONS]).split("\n")
+    for ln in log:
+        parts = ln.split()
+        if len(parts) != 2:
+            continue
+        try:
+            ct = int(parts[1])
+            ents = parse_entries(git_text(root, ["show", f"{parts[0]}:{DECISIONS}"]))
+        except (Fail, ValueError):
+            continue
+        for e in ents:
+            if e["ambiguous"] or e["id"] in out:
+                continue
+            st = e["fields"].get("Reviewed", "").split(" ")[0]
+            if st and st != "pending":
+                out[e["id"]] = {"time": ct, "valid": set(seen.get(e["id"], ()))}
+            seen.setdefault(e["id"], set()).add(e["hash"])
+    return out
+
+
+def epoch(s) -> float:
+    return datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+
+
+def read_valid(p: Path, info: dict) -> tuple:
+    rep = []
+    good = []
+    try:
+        raw = p.read_bytes()
+    except OSError:
+        return good, ["no scores.jsonl"], 0
+    lines = raw.split(b"\n")
+    if lines and lines[-1] == b"":
+        lines = lines[:-1]
+    prev = "genesis"
+    top = None
+    rej = {}
+    for i, ln in enumerate(lines, 1):
+        try:
+            j = json.loads(ln)
+            ok = isinstance(j, dict) and j.get("prev") == prev
+        except ValueError:
+            ok = False
+        if not ok:
+            rep.append(f"chain break at line {i}: lines from {i} on are left out")
+            break
+        prev = sha(ln)
+        try:
+            t = epoch(j["time"])
+            r = info.get(j["id"])
+            wc = j["answers"]["would_correct"]["p"]
+            if type(wc) not in (int, float) or not all(isinstance(j[k], str) for k in ("model", "prompt_version", "entry_hash", "state")):
+                raise ValueError
+            dev = j["device"]
+            if dev is not None and not isinstance(dev, str):
+                raise ValueError
+        except (KeyError, TypeError, ValueError):
+            rej["malformed"] = rej.get("malformed", 0) + 1
+            continue
+        if r is None:
+            continue
+        why = None
+        if j["entry_hash"] not in r["valid"]:
+            why = "entry content not a version committed before review"
+        elif t >= r["time"]:
+            why = "scored at or after review commit"
+        elif top is not None and t < top:
+            why = "time earlier than an accepted earlier line"
+        if why:
+            rej[why] = rej.get(why, 0) + 1
+            continue
+        top = t
+        good.append({**j, "_line": i})
+    rep += [f"left out: {n} line(s): {w}" for w, n in sorted(rej.items())]
+    return good, rep, len(lines)
+
+
+def top_hits(order: list, pos: set, frac_n: int) -> int:
+    return sum(1 for e in order[:frac_n] if e in pos)
+
+
+def baseline_probs(root: Path, env, items: list):
+    try:
+        cfg = load_cfg(root)
+        token, port = load_token(root, env)
+        if not token or not token.isascii() or port != str(cfg["port"]):
+            return None
+        cl = Client(cfg, token)
+        d = cl.call("/v1/models")
+        if BASELINE not in [m["id"] for m in d["data"]]:
+            return None
+        out = {}
+        for k, state in items:
+            body = {
+                "model": BASELINE, "temperature": 0, "max_tokens": 64,
+                "messages": [{"role": "user", "content": "Would the owner correct this choice? Answer with a probability between 0 and 1.\n\n" + state}],
+            }
+            txt = cl.call("/v1/chat/completions", body)["choices"][0]["message"]["content"]
+            m = re.search(r"\d*\.?\d+", re.sub(r"(?s)<think>.*?</think>", "", txt))
+            if not m:
+                return None
+            out[k] = float(m.group(0))
+        return out
+    except (Fail, KeyError, TypeError, IndexError, AttributeError, ValueError, OSError):
+        return None
+
+
+def view_rows(ents: list, sc: dict, base) -> tuple:
+    ids = [e["id"] for e in ents]
+    pos = {e["id"] for e in ents if e["fields"]["Reviewed"].split(" ")[0] == "corrected"}
+    n = max(1, math.ceil(0.2 * len(ids))) if ids else 0
+    order = {
+        "agent confidence": sorted(ids, key=lambda i: CONF.get(next(e for e in ents if e["id"] == i)["fields"].get("Confidence", "").lower(), 3)),
+        "decision model": sorted(ids, key=lambda i: -sc[i]["answers"]["would_correct"]["p"]),
+    }
+    if base is not None:
+        order["baseline LLM"] = sorted(ids, key=lambda i: -base[(i, sc[i]["entry_hash"])])
+    return pos, n, {k: top_hits(v, pos, n) for k, v in order.items()}
+
+
+def fmt_hits(k, c: int) -> str:
+    return "not run" if k is None else (f"{k} of {c} corrections (n/a)" if c == 0 else f"{k} of {c} corrections ({round(100 * k / c)}%)")
+
+
+def evaluate(root: Path, env=None) -> str:
+    out = []
+    try:
+        info = review_info(root)
+        cur = parse_entries((root / DECISIONS).read_text(errors="replace"))
+    except (Fail, OSError):
+        return "evaluate: cannot read git history or decisions.md; nothing evaluated"
+    rev = [e for e in cur if not e["ambiguous"] and e["fields"].get("Reviewed", "").split(" ")[0] in ("agreed", "corrected") and e["id"] in info]
+    out.append(f"reviewed entries (agreed or corrected): {len(rev)}; corrected: {sum(1 for e in rev if e['fields']['Reviewed'].startswith('corrected'))}")
+    good, rep, nl = read_valid(root / WOW / "scores.jsonl", info)
+    out.append(f"score lines read: {nl}; valid: {len(good)}")
+    out += [f"  {r}" for r in rep]
+    byid = {e["id"]: e for e in rev}
+    groups = {}
+    for j in good:
+        if j["id"] in byid and j["entry_hash"] in info[j["id"]]["valid"]:
+            groups.setdefault((j["model"], j["device"] or "", j["prompt_version"]), {})[j["id"]] = j
+    skipped = {s.get("id") for s in load_state(root / WOW / ".decider-state").get("skipped", []) if isinstance(s, dict)}
+    series = {}
+    for j in good:
+        series.setdefault((j["device"] or "", j["prompt_version"]), []).append(j)
+    out.append("series changes (device, prompt_version; first line, then each change of cfg, backend or model):")
+    for k in sorted(series):
+        last = None
+        ch = []
+        for j in series[k]:
+            sig = (j.get("cfg"), j.get("backend"), j["model"])
+            if last is not None and sig != last:
+                ch.append(f"    line {j['_line']}: cfg {last[0]} -> {sig[0]}, backend {last[1]} -> {sig[1]}, model {last[2]} -> {sig[2]}")
+            last = sig
+        out.append(f"  {k[0] or '(no device)'} / {k[1]}: " + ("no change" if not ch else f"{len(ch)} change(s)"))
+        out += ch
+    if not groups:
+        out.append("no valid scores for reviewed entries: too little data to conclude")
+        return "\n".join(out)
+    allb = {(i, sc["entry_hash"]): sc["state"] for g in groups.values() for i, sc in g.items()}
+    base = baseline_probs(root, env, sorted(allb.items(), key=lambda kv: kv[0]))
+    if base is None:
+        out.append(f"baseline LLM ({BASELINE}): {NOT_RUN}")
+    for g in sorted(groups):
+        sc = groups[g]
+        out.append(f"group model={g[0]} device={g[1] or '(none)'} prompt_version={g[2]}")
+        un = [e for e in rev if e["id"] not in sc]
+        unc = sum(1 for e in un if e["fields"]["Reviewed"].startswith("corrected"))
+        sk = sum(1 for e in un if e["id"] in skipped)
+        out.append(f"  reviewed entries skipped or never scored: {len(un)} ({sk} in skipped state), of which corrected: {unc}")
+        passes = []
+        for name, drop in (("with flagged entries", False), ("without flagged entries", True)):
+            ents = [byid[i] for i in sorted(sc, key=lambda i: cur.index(byid[i])) if not (drop and sc[i].get("flagged"))]
+            pos, n, hits = view_rows(ents, sc, base)
+            c = len(pos)
+            out.append(f"  {name}: {len(ents)} entries, {c} corrections, top {n}")
+            for k in ("agent confidence", "baseline LLM", "decision model"):
+                out.append(f"    {k}: " + (NOT_RUN if k not in hits else fmt_hits(hits[k], c)))
+            alt = max([v for k, v in hits.items() if k != "decision model"], default=0)
+            passes.append((c, hits["decision model"], alt))
+        if min(p[0] for p in passes) < 30:
+            out.append("  conclusion: too little data to conclude (fewer than 30 corrections)")
+        else:
+            ok = all(2 * m >= c and m - a >= 5 for c, m, a in passes)
+            out.append("  phase-2 rule (decision model >= half of corrections in top 20% and >= 5 more than the best alternative, both views): " + ("met" if ok else "not met"))
+            if base is None:
+                out.append("  note: best alternative excludes the baseline LLM, which did not run")
+    return "\n".join(out)
+
+
 def main(argv: list, now: float, env=None) -> int:
     env = {**os.environ, **(env or {})}
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["hook", "score"])
+    ap.add_argument("cmd", choices=["hook", "score", "evaluate"])
     try:
         a = ap.parse_args(argv)
     except SystemExit:
@@ -560,6 +768,9 @@ def main(argv: list, now: float, env=None) -> int:
             run(root, now, "hook", env)
         except BaseException:
             ...
+        return 0
+    if a.cmd == "evaluate":
+        print(evaluate(root, env))
         return 0
     n, s, f = run(root, now, "score", env)
     print(f"scored {n}, skipped {s}, failed {f}")
