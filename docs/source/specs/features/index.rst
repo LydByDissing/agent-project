@@ -10,3 +10,4 @@ Features
    operator-edu
    security-review
    ways-of-working
+   decision-model

@@ -1,8 +1,9 @@
-# [origin ref=llm-dsl-gd64,llm-dsl-3h0c,llm-dsl-95ea req=REQ-WAYS-OF-WORKING-008,REQ-WAYS-OF-WORKING-014 c4=sdd_skills/ways_of_working_skill]
+# [origin ref=llm-dsl-gd64,llm-dsl-3h0c,llm-dsl-95ea,llm-dsl-3ctpf,llm-dsl-fuuos,llm-dsl-1gqio req=REQ-WAYS-OF-WORKING-008,REQ-WAYS-OF-WORKING-014,REQ-DECISION-MODEL-001 c4=sdd_skills/ways_of_working_skill]
 #   [intent]Checker and tests that docs/ways-of-working/decisions.md history only grows; Reviewed/Status changes of Zone: stop entries are reported for operator confirmation.[/intent]
 # [/origin]
 
 import difflib
+import importlib.util
 import re
 import subprocess
 from pathlib import Path
@@ -11,6 +12,9 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 LOG = "docs/ways-of-working/decisions.md"
+_spec = importlib.util.spec_from_file_location("wow_decider_for_log_check", ROOT / "scripts" / "wow_decider.py")
+_WD = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_WD)
 
 
 def _git(repo, *args):
@@ -107,6 +111,18 @@ def _compare_entry(c, old_start, old, new, failures, confirm):
                 failures.append(f"{c}: line added inside existing entry {heading!r}")
 
 
+def _entry_ids(entries):
+    """Per entry the ID, derived by the scorer's own rule (scripts/wow_decider.derive_ids): the written
+    '- ID: <date>-<NN>' line, else the highest NN used so far on the heading's date + 1."""
+    items = []
+    for _, lines in entries:
+        idf = _WD.id_field([t for _, t in lines[1:]])
+        written = idf[1] if idf else None
+        d = re.match(r"^###\s+(\d{4}-\d{2}-\d{2})\b", lines[0][1])
+        items.append({"date": d.group(1) if d else None, "written": written})
+    return _WD.derive_ids(items)
+
+
 def check_commit(repo, commit, path=LOG):
     """Return (failures, confirmations) for one commit's change to path."""
     failures, confirm = [], []
@@ -133,6 +149,15 @@ def check_commit(repo, commit, path=LOG):
                 and _has(lines, "status", "open") and _has(lines, "reviewed", "pending")
             ):
                 failures.append(f"{c}: new stop entry {lines[0][1]!r} must be Status: open, Reviewed: pending")
+    for i, (_, lines) in enumerate(new_entries):
+        if i >= n_old:
+            idf = _WD.id_field([t for _, t in lines[1:]])
+            if idf and not (_WD.id_valid(idf[1]) and idf[0].strip() == f"- ID: {idf[1]}"):
+                failures.append(f"{c}: ID line {idf[0]!r} in entry {lines[0][1]!r} is not exactly '- ID: YYYY-MM-DD-NN'")
+    ids = _entry_ids(new_entries)
+    for i, eid in enumerate(ids):
+        if eid is not None and i >= n_old and eid in ids[:i]:
+            failures.append(f"{c}: duplicate ID {eid} in entry {new_entries[i][1][0][1]!r}")
     return failures, confirm
 
 
@@ -406,3 +431,50 @@ def test_bold_reviewed_duplicate_in_new_entry_fails(repo):
     f, _ = check_history(repo)
     assert _nt_msg(f, "- **Reviewed:** agreed")
     assert "duplicate Reviewed field in entry '### 2026-01-03 D'" in "\n".join(f)
+
+
+def test_duplicate_written_id_in_new_entry_fails(repo):
+    a = ENTRY_A.replace("- Chose", "- ID: 2026-01-01-01\n- Chose")
+    _commit(repo, a)
+    dup = a.replace("### 2026-01-01 A", "### 2026-01-01 B")
+    _commit(repo, a + "\n" + dup)
+    f, _ = check_history(repo)
+    assert len(f) == 1 and "duplicate ID 2026-01-01-01 in entry '### 2026-01-01 B'" in f[0]
+
+
+def test_written_id_equal_to_derived_id_fails(repo):
+    _commit(repo, ENTRY_A)  # no ID: derived 2026-01-01-01
+    b = ENTRY_A.replace("### 2026-01-01 A", "### 2026-01-01 B").replace("- Chose", "- ID: 2026-01-01-01\n- Chose")
+    _commit(repo, ENTRY_A + "\n" + b)
+    f, _ = check_history(repo)
+    assert len(f) == 1 and "duplicate ID 2026-01-01-01" in f[0]
+
+
+def test_distinct_written_ids_pass(repo):
+    a = ENTRY_A.replace("- Chose", "- ID: 2026-01-01-01\n- Chose")
+    b = a.replace("### 2026-01-01 A", "### 2026-01-01 B").replace("-01\n", "-02\n")
+    _commit(repo, a)
+    _commit(repo, a + "\n" + b)
+    f, _ = check_history(repo)
+    assert f == []
+
+
+def test_new_entry_with_id_one_above_the_highest_used_for_the_date_passes(repo):
+    a = ENTRY_A  # no ID: derived 2026-01-01-01
+    b = ENTRY_A.replace("### 2026-01-01 A", "### 2026-01-01 B").replace("- Chose", "- ID: 2026-01-01-03\n- Chose")
+    c = ENTRY_A.replace("### 2026-01-01 A", "### 2026-01-01 C").replace("- Chose", "- ID: 2026-01-01-04\n- Chose")
+    _commit(repo, a + "\n" + b)
+    _commit(repo, a + "\n" + b + "\n" + c)
+    f, _ = check_history(repo)
+    assert f == []
+
+
+def test_new_entry_without_id_after_a_written_id_derives_highest_plus_one_and_clashes_with_a_later_same_id(repo):
+    b = ENTRY_A.replace("- Chose", "- ID: 2026-01-01-05\n- Chose")
+    _commit(repo, b)
+    derived = ENTRY_A.replace("### 2026-01-01 A", "### 2026-01-01 B")  # derives ...-06
+    clash = ENTRY_A.replace("### 2026-01-01 A", "### 2026-01-01 C").replace("- Chose", "- ID: 2026-01-01-06\n- Chose")
+    _commit(repo, b + "\n" + derived)
+    _commit(repo, b + "\n" + derived + "\n" + clash)
+    f, _ = check_history(repo)
+    assert len(f) == 1 and "duplicate ID 2026-01-01-06 in entry '### 2026-01-01 C'" in f[0]

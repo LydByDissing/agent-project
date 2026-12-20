@@ -1,4 +1,4 @@
-<!-- [origin ref=llm-dsl-oelz req=REQ-WAYS-OF-WORKING-002,REQ-WAYS-OF-WORKING-004,REQ-WAYS-OF-WORKING-005,REQ-WAYS-OF-WORKING-006,REQ-WAYS-OF-WORKING-012 c4=sdd_skills/ways_of_working_skill]
+<!-- [origin ref=llm-dsl-oelz,llm-dsl-6csit req=REQ-DECISION-MODEL-001,REQ-WAYS-OF-WORKING-002,REQ-WAYS-OF-WORKING-004,REQ-WAYS-OF-WORKING-005,REQ-WAYS-OF-WORKING-006,REQ-WAYS-OF-WORKING-012 c4=sdd_skills/ways_of_working_skill]
   [intent]Fixed formats for the brief, decision entry, rule, rules.md skeleton and review handover used by the ways-of-working skill.[/intent]
 [/origin] -->
 
@@ -49,6 +49,8 @@ Append to `docs/ways-of-working/decisions.md`. Never rewrite an entry; only the
 
 ```markdown
 ### <date> <short title>
+- ID: <YYYY-MM-DD>-<NN>
+- Rule used: <rule heading>|none
 - Chose: <what>
 - Instead of: <alternative>
 - Why: <reason>
@@ -59,6 +61,10 @@ Append to `docs/ways-of-working/decisions.md`. Never rewrite an entry; only the
 - Reviewed: pending|agreed|corrected (...)
 - Brief: <path or epic id>
 ```
+
+`ID` is the entry's date plus `NN`: the highest `NN` already used that date
+(written or derived for older entries without an ID) + 1. Never reuse an ID.
+`Rule used` names the `rules.md` rule heading you applied, or `none`.
 
 A new `Zone: stop` entry always starts `Status: open` and `Reviewed: pending`.
 An exception is a later change of an existing pending entry to

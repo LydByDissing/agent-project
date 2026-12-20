@@ -1,7 +1,7 @@
 SDD Skills — Components
 =======================
 
-The SDD Skills container contains nine components. Each maps to a
+The SDD Skills container contains ten components. Each maps to a
 ``skills/<name>/SKILL.md`` that an LLM agent reads before acting.
 
 .. image:: ../diagrams/components_sdd_skills.svg
@@ -321,3 +321,39 @@ it.
 - Apply settings, permission rules or branch protection without the
   operator's approval.
 - Save a rule the operator has not approved.
+
+---
+
+Decision Scorer (``decision_scorer``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**Responsibility**: Phase-1 second opinion on logged decisions
+(FEAT-DECISION-MODEL). Scores each pending ``decisions.md`` entry with a
+local decision model, stores the score outside git, and compares rankings
+in an evaluation command. Record only: it never changes what the agent or
+the skill does.
+
+**Patterns**: One stdlib-only Python script, ``scripts/wow_decider.py``,
+with three subcommands: ``hook`` (called by an async plugin PostToolUse
+hook; silent, always exit 0), ``score`` (catch-up) and ``evaluate``. It
+treats entry, brief and rule text as data; the questions are fixed in code
+and versioned (``prompt_version``). It talks only to a loopback URL from
+``docs/ways-of-working/decider.json``: by default the local llama.cpp SYCL
+container on ``127.0.0.1:9931`` (``decider/``, ADR-007), or Unsloth Studio
+(ADR-006).
+
+**Owns**:
+
+- ``docs/ways-of-working/decider.json`` format and validation.
+- ``docs/ways-of-working/scores.jsonl`` (append-only, git-ignored).
+- ``docs/ways-of-working/decider.log`` (failures, git-ignored).
+- The PostToolUse entry in ``hooks/hooks.json``.
+- ``decider/`` (Dockerfile and compose file for the local decision-model
+  container; the operator builds and starts it).
+
+**Does NOT**:
+
+- Show scores to the agent or the operator before review.
+- Start, load, download or configure models (Stop actions).
+- Edit decisions.md, briefs or rules.
+- Reach any non-loopback address.

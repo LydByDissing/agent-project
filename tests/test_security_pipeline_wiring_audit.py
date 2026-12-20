@@ -255,12 +255,14 @@ def test_sdd_defers_limits_to_security_review():
 
 # Documented extra: the ways-of-working rules file is protected (REQ-WAYS-OF-WORKING-012).
 WAYS_OF_WORKING_PROTECTED_EXTRA = "docs/ways-of-working/rules.md"
+# Documented extra: the decision container recipe is protected (REQ-DECISION-MODEL-010, THREAT-SDD-SKILLS-077).
+DECISION_MODEL_PROTECTED_EXTRA = "decider/**"
 
 
 def test_rules_protected_set_equals_spec_list():
     real = set(lib.protected_set(ROOT))
     assert set(SPEC_PROTECTED) <= real
-    extra = real - set(SPEC_PROTECTED) - {"tests/test_security_gate*.py", "tests/test_*append_only*.py", WAYS_OF_WORKING_PROTECTED_EXTRA}
+    extra = real - set(SPEC_PROTECTED) - {"tests/test_security_gate*.py", "tests/test_*append_only*.py", WAYS_OF_WORKING_PROTECTED_EXTRA, DECISION_MODEL_PROTECTED_EXTRA}
     assert extra == set(), f"undocumented extras: {extra}"
 
 

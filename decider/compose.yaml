@@ -1,0 +1,72 @@
+# [origin ref=llm-dsl-2p4rb,llm-dsl-l4ejk,user-request-2026-12-20 req=REQ-DECISION-MODEL-010,REQ-DECISION-MODEL-005 c4=sdd_skills/decision_scorer] [intent]Run the decision container the way Intel's guide says: --init, only the B50 render and card nodes, loopback-only port, no secrets in the plugin tree, hardened[/intent] [/origin]
+#
+# Start:  docker compose --env-file "$WOW_DECIDER_ENV" -f decider/compose.yaml up -d
+# --env-file is used only to *interpolate* WOW_DECIDER_TOKEN below; the rest of
+# your project .env is NOT passed into the container (an env_file: would pass it all).
+services:
+  wow-decider:
+    image: wow-decider:kev-4b-7c2ebed9
+    container_name: wow-decider
+    init: true
+    restart: unless-stopped
+    # No published port: the model is reachable only through wow-decider-proxy.
+    devices:
+      - /dev/dri/renderD128:/dev/dri/renderD128
+      - /dev/dri/card1:/dev/dri/card1
+    # Container runs as uid 10001; the nodes are root:render (render) and
+    # root:video (card). Find yours: stat -c %g /dev/dri/renderD128 /dev/dri/card1
+    group_add:
+      - "${DECIDER_RENDER_GID:-991}"
+      - "${DECIDER_VIDEO_GID:-44}"
+    environment:
+      ONEAPI_DEVICE_SELECTOR: "level_zero:0"
+      ZES_ENABLE_SYSMAN: "1"
+      HF_HUB_OFFLINE: "1"
+      # Intel's compute runtime caches compiled GPU kernels in $XDG_CACHE_HOME/neo_compiler_cache;
+      # keep it on the sycl-cache volume so warm starts survive restarts (HOME=/tmp is tmpfs).
+      XDG_CACHE_HOME: "/tmp/sycl-cache"
+      LLAMA_API_KEY: "${WOW_DECIDER_TOKEN:?set WOW_DECIDER_TOKEN (ASCII) in the file passed with --env-file}"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,mode=1777,size=512m
+    volumes:
+      # SYCL JIT cache survives restarts and reboots (cold start ~165 s, warm ~16 s).
+      # Mounted over the tmpfs /tmp; the volume root must be writable by uid 10001
+      # (the Dockerfile creates /tmp/sycl-cache owned by it, which seeds the volume).
+      - sycl-cache:/tmp/sycl-cache
+    # Internal network only: no route to anything outside Docker (THREAT-074).
+    networks: [decider-internal]
+
+  # Publishes 127.0.0.1:9931 and forwards TCP to the model. It is the only
+  # container on both networks and holds no model, key or data at rest.
+  wow-decider-proxy:
+    image: nginx@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
+    container_name: wow-decider-proxy
+    init: true
+    restart: unless-stopped
+    user: "101:101"
+    command: ["nginx", "-g", "daemon off;", "-c", "/etc/wow-decider/proxy.conf"]
+    ports:
+      - "127.0.0.1:9931:9931"
+    volumes:
+      - ./proxy.conf:/etc/wow-decider/proxy.conf:ro
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,mode=1777,size=8m
+    depends_on: [wow-decider]
+    networks: [decider-internal, decider-edge]
+
+volumes:
+  sycl-cache:
+
+networks:
+  decider-internal:
+    internal: true
+  decider-edge:
+    driver: bridge

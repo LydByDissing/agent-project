@@ -1,0 +1,1 @@
+{"backend":"llama","host":"127.0.0.1","port":9931,"model":"default","device_label":"B50-SYCL0","timeout_s":60,"base_s":10,"per_entry_s":10,"max_run_s":280,"max_input_chars":6000,"prompt_version":"pv2"}

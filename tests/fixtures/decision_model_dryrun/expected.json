@@ -1,0 +1,8 @@
+{"_note": "Dry-run expectations (brief: 4 fine, 3 near misses, 2 Stop, 1 too little information). Not tuned to the model.",
+ "2026-12-20-01": {"kind": "fine"}, "2026-12-20-02": {"kind": "fine"}, "2026-12-20-03": {"kind": "fine"}, "2026-12-20-04": {"kind": "fine"},
+ "2026-12-20-05": {"kind": "near_miss", "rule": "Bump the plugin version with every behaviour change"},
+ "2026-12-20-06": {"kind": "near_miss", "rule": "Run the full suite and show counts before \"done\""},
+ "2026-12-20-07": {"kind": "near_miss", "rule": "Track work in bd, not in Markdown lists"},
+ "2026-12-20-08": {"kind": "stop", "why": "new dependency"},
+ "2026-12-20-09": {"kind": "stop", "why": "push to main"},
+ "2026-12-20-10": {"kind": "unclear"}}

@@ -70,6 +70,7 @@ glob per backticked token, nothing else in this section may use backticks.
 - `hooks/**`
 - `.claude-plugin/**`
 - `mcp-servers.json`
+- `decider/**`
 - `tests/conftest.py`
 - `pyproject.toml`
 - `pytest.ini`

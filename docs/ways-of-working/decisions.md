@@ -45,3 +45,184 @@ Append-only. Only the Reviewed: and Status: fields of an entry change.
 - Rule used: Bump the plugin version with every behaviour change
 - Reviewed: pending
 - Brief: fix/reviews-protected-escape (operator: "Separate fix first")
+
+### 2026-12-19 Decision model backend wiring
+- ID: 2026-12-19-04
+- Chose: Unsloth Studio SystemOne over loopback HTTP with a token from WOW_DECIDER_TOKEN or a git-ignored .env; config in docs/ways-of-working/decider.json (ADR-006)
+- Instead of: an mcp_tool hook through Claude Code's MCP connection
+- Why: mcp_tool hooks only template arguments from the hook input and are not documented as async, so they cannot build the payload in the background; operator offered the .env fallback
+- Confidence: high
+- To undo: replace ADR-006 and the client in scripts/wow_decider.py
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-19 Hook also matches Bash
+- ID: 2026-12-19-05
+- Chose: PostToolUse matcher Edit|Write|Bash; the script acts only when decisions.md's hash changed
+- Instead of: Edit|Write only
+- Why: entries are often appended with Bash (cat >>), which Edit|Write does not see
+- Confidence: medium
+- To undo: narrow the matcher in hooks/hooks.json
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-19 reviews.rst post record breaks the docs build
+- ID: 2026-12-19-06
+- Chose: queued for the operator; no edit to docs/source/security/reviews.rst or the gate script
+- Instead of: escaping the stars in the committed record (changes what the gate parses; append-only) or relaxing conf.py
+- Why: protected set (rules.md Zones: Stop); the security-review skill prescribes `docs/source/security/**=accepted`, which RST reads as unterminated bold, and conf.py makes warnings under security/** fatal
+- Confidence: high
+- To undo: n/a (no change made)
+- Zone: stop
+- Status: closed
+- Rule used: none
+- Reviewed: agreed ("Separate fix first (Recommended)")
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-19 Prompt v2 for small context windows
+- ID: 2026-12-19-08
+- Chose: prompt_version pv2 — one-word question criteria, a compact zone summary (built-in zones + the project's Stop lines only) that can be cut after the brief, and one retry with a 40% smaller payload on a 422 context-window error (cut recorded as retry_ctx)
+- Instead of: pv1 with long criteria and the full Zones section, which never fits laya-english's window
+- Why: laya-english rejected every pv1 payload; operator chose the laya path first
+- Confidence: medium
+- To undo: revert scripts/wow_decider.py to pv1 questions and zone text; prompt_version keeps the series apart
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-19 Failure kinds carry the HTTP status
+- ID: 2026-12-19-09
+- Chose: log http_<code> and http_ctx (status only, never the response body)
+- Instead of: a single "http" kind
+- Why: intermittent 20 s failures (503 while loading or busy) could not be told apart
+- Confidence: high
+- To undo: map all HTTP errors back to "http"
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-19 main() merges its env argument over the process environment
+- ID: 2026-12-19-10
+- Chose: env = {**os.environ, **env} in wow_decider.main, passed through to load_token
+- Instead of: ignoring the env argument for the token (defect found by t2) or replacing the environment entirely
+- Why: fixes the defect while token and port still come from one source (the environment)
+- Confidence: high
+- To undo: one line in main()
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-19 Payload delimiter derived from the payload
+- ID: 2026-12-19-11
+- Chose: delimiter = first 16 hex chars of sha256 over the entry, zones, rule and brief parts
+- Instead of: a random token per call (THREAT-069 mitigation as first built)
+- Why: random delimiters made repeated runs give different answers (brief requires identical answers); an entry cannot contain a hash of its own text, so breakout stays infeasible
+- Confidence: high
+- To undo: restore secrets.token_hex(8) in wow_decider.locked
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-19 Device re-read after the first answer
+- ID: 2026-12-19-12
+- Chose: when /api/settings/systemone reports no loaded_device before the first ask (model still loading), read it again after the answer
+- Instead of: recording device None, which would start a separate comparison series
+- Why: the dry run recorded device None for 8 of 10 kev-4b scores
+- Confidence: high
+- To undo: remove two lines in wow_decider.locked
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-19 Wait out "model loading" 503s
+- ID: 2026-12-19-13
+- Chose: on 503 with error_type model_loading, wait 5 s and retry within timeout_s; other 503s still fail the run
+- Instead of: failing the run on the first 503
+- Why: Studio unloads an idle decision model, so the first call of a run usually finds it loading
+- Confidence: medium
+- To undo: remove the retry loop in Client.ask
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-19 Scorer uses the model loaded in Studio's Decisions settings
+- ID: 2026-12-19-14
+- Chose: decider.json "model": "default", so requests use whatever the operator loaded in Studio's Decisions settings; the score line records the model and device that actually answered
+- Instead of: naming a model per request, which made Studio load and unload models on the fly (503 churn, a stuck laya-multilingual load)
+- Why: the operator reports loading through Decisions settings works reliably; the scorer must never trigger model loads (Stop)
+- Confidence: high
+- To undo: set "model" back to a model name in decider.json
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-20 Decision container follows the operator's Intel SYCL recipe
+- ID: 2026-12-20-01
+- Chose: build llama.cpp (current upstream, which serves /v1/systemone) with the operator's proven Intel guide recipe (intel.Dockerfile, GGML_SYCL_F16=ON, tag llama-cpp-sycl:decisions) and run it like intel-llama-cpp/start-chat.sh: only renderD128 and the B50's card device, -ngl 99, single GPU, ubatch 256, plus --init, the API key and 127.0.0.1:9931
+- Instead of: the prebuilt ghcr.io/ggml-org/llama.cpp:server-intel image started with Studio's flags (all of /dev/dri, -ngl -1, 4096 ubatch, no --init), which hung the driver on stop
+- Why: the operator ran llama.cpp SYCL reliably before only by following the Intel guide; Unsloth Studio is only needed for the API, which llama-server now serves itself
+- Confidence: medium
+- To undo: point decider/ back at the prebuilt image (ADR-007 text)
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-20 Truncated entries are skipped, not retried
+- ID: 2026-12-20-02
+- Chose: when the server reports input tokens at or above its context, record the entry as skipped (reason truncated) and log it; the run continues with the next entry
+- Instead of: failing the run with back-off, which would retry the same entry forever and block the entries behind it
+- Why: THREAT-SDD-SKILLS-076 needs truncation never to produce a score; evaluate counts skipped entries per series (THREAT-071), so the skip stays visible
+- Confidence: medium
+- To undo: raise Fail("truncated") instead of skip in wow_decider.locked
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-20 Egress verify command uses bash with a loopback control
+- ID: 2026-12-20-03
+- Chose: decider/README.md verify command runs under bash and first checks loopback, printing "CHECK BROKEN" if the check itself cannot work
+- Instead of: `docker exec ... sh -c 'exec 3<>/dev/tcp/...'`
+- Why: in the image sh is dash, which has no /dev/tcp, so the old command printed "blocked" while egress was open (found on the hardened container)
+- Confidence: high
+- To undo: revert the README block and the two wiring tests
+- Zone: decide
+- Rule used: Tests prove they can fail
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-20 GPU kernel cache kept on the sycl-cache volume
+- ID: 2026-12-20-04
+- Chose: XDG_CACHE_HOME=/tmp/sycl-cache in decider/compose.yaml, so Intel's neo_compiler_cache survives restarts
+- Instead of: SYCL_CACHE_DIR alone, which left the cache in HOME=/tmp (tmpfs); warm starts took 169 s
+- Why: measured warm restart 22 s after the change (cold 161 s)
+- Confidence: high
+- To undo: remove the XDG_CACHE_HOME line
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-20 Egress blocked by Docker networks, not iptables
+- ID: 2026-12-20-05
+- Chose: model container only on an internal: true network with no published port; a pinned, hardened nginx stream proxy (uid 101, read-only, no capabilities) on the internal and an edge network publishes 127.0.0.1:9931
+- Instead of: a documented operator iptables/ip6tables DOCKER-USER rule (not persistent, IPv4/IPv6 separate, unchecked)
+- Why: operator: "Use docker network and exposed ports instead. Can be handled fully by docker compose"; verified: model container gets "Network is unreachable", API answers through the proxy, 11/11 scored
+- Confidence: high
+- To undo: revert decider/compose.yaml and proxy.conf, restore README section 7
+- Zone: decide
+- Rule used: Vendor guide and known-good setup first
+- Reviewed: agreed ("The iptables stuff is the wrong way around this. Use docker network and exposed ports instead. Can be handled fully by docker compose")
+- Brief: llm-dsl-cwpg1

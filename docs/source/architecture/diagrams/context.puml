@@ -12,6 +12,7 @@ System_Boundary(sys, "agent-project") {
 System_Ext(github, "GitHub", "Hosts feature issues in NL form.\nSource of project intent and\nhuman/LLM discussion threads.")
 System_Ext(beads, "Beads (bd)", "Local agent issue tracker.\nHolds DSL work items and\nSDD pipeline state.")
 System_Ext(claude, "Claude API", "LLM inference for all\nagent skills (docs, plan,\nconduct, implement, review)")
+System_Ext(studio, "Local decision model", "llama.cpp SYCL container\n(or Unsloth Studio) on 127.0.0.1.\nSystem One decision API.")
 System_Ext(sphinx, "Sphinx Docs Site", "Static HTML site generated\nfrom RST specs. Human-readable\nsource of architectural truth.")
 
 Rel(dev, sdd, "Invokes /sdd #N or /sdd FEAT-XXX", "Claude Code CLI")
@@ -19,6 +20,7 @@ Rel(sdd, github, "Reads issues + comments\nPosts comments, closes issues\nMoves 
 Rel(sdd, beads, "Creates and reads\nDSL work items, tracks phases", "bd CLI")
 Rel(sdd, claude, "Spawns sub-agents\nfor each pipeline phase", "Claude API")
 Rel(sdd, sphinx, "Writes RST specs\nBuilds and verifies docs", "sphinx-build")
+Rel(sdd, studio, "Scores logged decisions\n(record only)", "HTTP, loopback")
 Rel(dev, sphinx, "Reads architecture +\nrequirements docs", "Browser")
 Rel(dev, github, "Authors feature issues\nReads progress comments", "GitHub UI")
 
