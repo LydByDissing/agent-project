@@ -40,8 +40,9 @@ def _hook_entry_ok(hooks: dict) -> bool:
 
 
 def _ports_only_loopback(compose: dict) -> bool:
-    ports = compose["services"]["wow-decider"]["ports"]
-    return ports == ["127.0.0.1:9931:8080"]
+    svcs = compose["services"]
+    published = {n: s.get("ports") for n, s in svcs.items() if s.get("ports")}
+    return published == {"wow-decider-proxy": ["127.0.0.1:9931:9931"]}
 
 
 # ---- hooks ----
@@ -266,12 +267,12 @@ def test_compose_api_key_comes_from_the_operators_wow_decider_token_and_is_requi
 
 
 def test_negative_control_compose_port_binding_detects_exposure():
-    for bad in ("9931:8080", "0.0.0.0:9931:8080", "127.0.0.1:9932:8080"):
+    for bad in ("9931:9931", "0.0.0.0:9931:9931", "127.0.0.1:9932:9931"):
         c = copy.deepcopy(_compose())
-        c["services"]["wow-decider"]["ports"] = [bad]
+        c["services"]["wow-decider-proxy"]["ports"] = [bad]
         assert not _ports_only_loopback(c)
     c = copy.deepcopy(_compose())
-    c["services"]["wow-decider"]["ports"].append("8080:8080")
+    c["services"]["wow-decider"]["ports"] = ["127.0.0.1:8080:8080"]
     assert not _ports_only_loopback(c)
 
 
@@ -395,39 +396,49 @@ def test_decider_readme_documents_port_variable_and_ascii_token():
     assert "must be ASCII" in r
 
 
-def test_decider_readme_egress_has_ip6tables_persistence_and_verify_command():
-    r = (ROOT / "decider/README.md").read_text()
+def test_model_service_is_only_on_internal_networks_and_publishes_no_port():
+    c = _compose()
+    s = c["services"]["wow-decider"]
+    assert "ports" not in s
+    assert s["networks"] and all(c["networks"][n].get("internal") is True for n in s["networks"])
 
-    assert re.search(r"ip6tables -I DOCKER-USER .*-j DROP", r)
-    assert "netfilter-persistent" in r
-    assert "docker exec wow-decider bash -c" in r and 'exec 3<>/dev/tcp/1.1.1.1/443" && echo EGRESS-OPEN || echo blocked' in r
+
+def test_negative_control_model_on_a_non_internal_network_is_detected():
+    c = copy.deepcopy(_compose())
+    c["services"]["wow-decider"]["networks"].append("decider-edge")
+    s = c["services"]["wow-decider"]
+    assert not all(c["networks"][n].get("internal") is True for n in s["networks"])
 
 
-def test_decider_readme_documents_docker_user_egress_rule_for_iptables_and_ip6tables_on_the_compose_bridge():
-    r = (ROOT / "decider/README.md").read_text()
-    bridge = _compose()["networks"]["decider"]["driver_opts"]["com.docker.network.bridge.name"]
+def test_proxy_is_pinned_hardened_and_bridges_internal_to_edge():
+    c = _compose()
+    p = c["services"]["wow-decider-proxy"]
+    assert re.fullmatch(r"nginx@sha256:[0-9a-f]{64}", p["image"])
+    assert p["user"] == "101:101" and p["read_only"] is True and p["cap_drop"] == ["ALL"]
+    assert "no-new-privileges:true" in p["security_opt"] and p["init"] is True
+    nets = set(p["networks"])
+    assert any(c["networks"][n].get("internal") for n in nets) and any(not c["networks"][n].get("internal") for n in nets)
 
-    for tool in ("iptables", "ip6tables"):
-        assert re.search(rf"^sudo {tool}\s+-I DOCKER-USER -i {bridge} ! -o {bridge} .*-j DROP$", r, re.M), tool
+
+def test_proxy_conf_forwards_9931_to_the_model_only():
+    conf = (ROOT / "decider/proxy.conf").read_text()
+    assert re.search(r"^\s*listen 9931;", conf, re.M)
+    assert re.findall(r"proxy_pass\s+([^;]+);", conf) == ["wow-decider:8080"]
 
 
 def test_decider_readme_verify_command_checks_egress_from_inside_the_container():
     r = (ROOT / "decider/README.md").read_text()
 
     assert 'exec 3<>/dev/tcp/127.0.0.1/8080" || { echo "CHECK BROKEN' in r
+    assert 'exec 3<>/dev/tcp/1.1.1.1/443" && echo EGRESS-OPEN || echo blocked' in r
     assert "docker exec wow-decider sh -c" not in r
-    assert "EGRESS-OPEN" in r and "blocked" in r
 
 
-def test_compose_decider_network_is_not_internal_because_that_would_kill_the_published_port():
-    s = _svc()
-    assert not any(n for n in s["networks"] if _compose()["networks"].get(n, {}).get("internal"))
+def test_decider_readme_needs_no_host_firewall_change():
+    r = (ROOT / "decider/README.md").read_text()
 
-
-def test_decider_readme_states_container_has_outbound_until_rule_applied():
-    r = " ".join((ROOT / "decider/README.md").read_text().split()).lower()
-
-    assert re.search(r"until you apply|until the operator applies|has outbound", r)
+    assert "iptables" not in r and "DOCKER-USER" not in r
+    assert "internal: true" in r
 
 
 def test_decider_readme_does_not_claim_decider_env_feeds_scorer():

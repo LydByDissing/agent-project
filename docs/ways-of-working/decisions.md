@@ -214,3 +214,15 @@ Append-only. Only the Reviewed: and Status: fields of an entry change.
 - Rule used: none
 - Reviewed: pending
 - Brief: llm-dsl-cwpg1
+
+### 2026-12-20 Egress blocked by Docker networks, not iptables
+- ID: 2026-12-20-05
+- Chose: model container only on an internal: true network with no published port; a pinned, hardened nginx stream proxy (uid 101, read-only, no capabilities) on the internal and an edge network publishes 127.0.0.1:9931
+- Instead of: a documented operator iptables/ip6tables DOCKER-USER rule (not persistent, IPv4/IPv6 separate, unchecked)
+- Why: operator: "Use docker network and exposed ports instead. Can be handled fully by docker compose"; verified: model container gets "Network is unreachable", API answers through the proxy, 11/11 scored
+- Confidence: high
+- To undo: revert decider/compose.yaml and proxy.conf, restore README section 7
+- Zone: decide
+- Rule used: Vendor guide and known-good setup first
+- Reviewed: agreed ("The iptables stuff is the wrong way around this. Use docker network and exposed ports instead. Can be handled fully by docker compose")
+- Brief: llm-dsl-cwpg1

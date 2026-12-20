@@ -74,7 +74,8 @@ export WOW_DECIDER_ENV=/path/to/.env      # holds WOW_DECIDER_TOKEN and WOW_DECI
 docker compose --env-file "$WOW_DECIDER_ENV" -f decider/compose.yaml up -d
 ```
 
-First start takes about 165 s, a warm start about 16 s.
+First start takes about 165 s; later starts reuse the GPU kernel cache on the
+`sycl-cache` volume (about 20-30 s).
 
 ## 5. Check
 
@@ -92,27 +93,25 @@ docker exec wow-decider /app/llama-server --list-devices                # SYCL0 
 ## 6. Stop
 
 ```bash
-docker compose -f decider/compose.yaml down      # clean stop in under 1 s
+docker compose --env-file "$WOW_DECIDER_ENV" -f decider/compose.yaml down   # clean stop in under 1 s
 ```
 
 `init: true` is required: without it the first attempt hung the driver on stop.
 
-## 7. Block outbound traffic (THREAT-074)
+## 7. No outbound network (THREAT-074)
 
-**Until you apply the rule below, the container has outbound network access.**
-The plugin cannot block it: compose cannot block egress while publishing a port
-(an `internal: true` network drops the published port too), and a host
-firewall change is the operator's. The model is baked in and `HF_HUB_OFFLINE=1`
-is set, so the server asks for nothing, but nothing enforces that. Add this once
-as root:
+Docker enforces this; no host firewall change is needed. `compose.yaml` runs two
+containers:
 
-```bash
-sudo iptables  -I DOCKER-USER -i br-decider ! -o br-decider -m conntrack --ctstate NEW -j DROP
-sudo ip6tables -I DOCKER-USER -i br-decider ! -o br-decider -m conntrack --ctstate NEW -j DROP
-```
+- `wow-decider` (the model) is only on `decider-internal`, an `internal: true`
+  network with no route outside Docker, and publishes no port.
+- `wow-decider-proxy` (official `nginx` image, pinned by digest, non-root,
+  read-only, no capabilities) is on `decider-internal` and `decider-edge`. It is
+  the only container that publishes a port, `127.0.0.1:9931`, and forwards TCP to
+  `wow-decider:8080` (`proxy.conf`). It holds no model, key or data at rest.
 
-Verify. This command must print `blocked`; `EGRESS-OPEN` means the rule is not
-working (step 5 must still work):
+Verify. The model container must have no route out, while the API still answers
+through the proxy (step 5):
 
 ```bash
 docker exec wow-decider bash -c '
@@ -120,19 +119,10 @@ docker exec wow-decider bash -c '
   timeout 5 bash -c "exec 3<>/dev/tcp/1.1.1.1/443" && echo EGRESS-OPEN || echo blocked'
 ```
 
-Use `bash`, not `sh`: in this image `sh` is `dash`, which has no `/dev/tcp`, so an
-`sh` check prints `blocked` even when traffic flows. The loopback control makes a
-broken check fail loudly instead of looking safe.
-
-Persist the rules, or they are gone after a reboot: install `iptables-persistent`
-(or `netfilter-persistent`) and run `sudo netfilter-persistent save`, then repeat
-the verification after the next reboot.
-
-`br-decider` and `172.29.99.0/24` are fixed in `compose.yaml` for this rule.
-
-Alternative: this llama-server can listen on a unix socket (`--host` accepts a
-path ending in `.sock`), which would allow `network_mode: none`. The scorer
-speaks TCP to `127.0.0.1:9931`, so that needs a host `socat` bridge; not used.
+It must print `blocked` (bash reports `Network is unreachable`). Use `bash`, not
+`sh`: in this image `sh` is `dash`, which has no `/dev/tcp`, so an `sh` check
+prints `blocked` even when traffic flows. The loopback control makes a broken
+check fail loudly.
 
 ## 8. Scorer configuration
 

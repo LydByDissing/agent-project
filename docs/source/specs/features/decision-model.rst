@@ -306,7 +306,10 @@ Requirements
        device, ``ONEAPI_DEVICE_SELECTOR=level_zero:0``,
        ``ZES_ENABLE_SYSMAN=1``, published only on ``127.0.0.1:9931``,
        ``LLAMA_API_KEY`` from the operator's ``WOW_DECIDER_TOKEN`` (ASCII),
-       no outbound network, offline, restart unless stopped, and
+       no outbound network (the model container is only on an
+       ``internal: true`` Docker network; a pinned, hardened ``nginx`` proxy
+       is the only container that publishes ``127.0.0.1:9931``), offline,
+       restart unless stopped, and
        ``llama-server`` with ``--alias``, ``-ngl 99 --split-mode none
        --main-gpu 0``, ``--parallel 1``, flash attention, and context, batch
        and ubatch all equal (default 4,096: a decision model reads the whole

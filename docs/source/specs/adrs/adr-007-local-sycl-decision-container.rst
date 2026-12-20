@@ -20,7 +20,9 @@ ADR-007: Serve the Decision Model from a Local llama.cpp SYCL Container
    **Decision**: Run current llama.cpp with the SYCL backend in a local
    container built with Intel's recipe (``.devops/intel.Dockerfile``,
    ``GGML_SYCL_F16=ON``), as the operator ran llama.cpp on this card before,
-   with the decision GGUF baked in, published only on ``127.0.0.1:9931``,
+   with the decision GGUF baked in, on an ``internal: true`` Docker network
+   with no route out, reachable only through a pinned, hardened ``nginx`` TCP
+   proxy that publishes ``127.0.0.1:9931`` (no host firewall change),
    started the way Intel's guide says (``--init``, only the B50's render and
    card devices, one Level Zero device, ``-ngl 99 --split-mode none``) with a
    4,096-token context, batch and ubatch.
