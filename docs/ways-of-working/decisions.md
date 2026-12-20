@@ -166,3 +166,15 @@ Append-only. Only the Reviewed: and Status: fields of an entry change.
 - Rule used: none
 - Reviewed: pending
 - Brief: llm-dsl-cwpg1
+
+### 2026-12-20 Decision container follows the operator's Intel SYCL recipe
+- ID: 2026-12-20-01
+- Chose: build llama.cpp (current upstream, which serves /v1/systemone) with the operator's proven Intel guide recipe (intel.Dockerfile, GGML_SYCL_F16=ON, tag llama-cpp-sycl:decisions) and run it like intel-llama-cpp/start-chat.sh: only renderD128 and the B50's card device, -ngl 99, single GPU, ubatch 256, plus --init, the API key and 127.0.0.1:9931
+- Instead of: the prebuilt ghcr.io/ggml-org/llama.cpp:server-intel image started with Studio's flags (all of /dev/dri, -ngl -1, 4096 ubatch, no --init), which hung the driver on stop
+- Why: the operator ran llama.cpp SYCL reliably before only by following the Intel guide; Unsloth Studio is only needed for the API, which llama-server now serves itself
+- Confidence: medium
+- To undo: point decider/ back at the prebuilt image (ADR-007 text)
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
