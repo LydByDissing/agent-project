@@ -23,6 +23,9 @@ services:
       ONEAPI_DEVICE_SELECTOR: "level_zero:0"
       ZES_ENABLE_SYSMAN: "1"
       HF_HUB_OFFLINE: "1"
+      # Intel's compute runtime caches compiled GPU kernels in $XDG_CACHE_HOME/neo_compiler_cache;
+      # keep it on the sycl-cache volume so warm starts survive restarts (HOME=/tmp is tmpfs).
+      XDG_CACHE_HOME: "/tmp/sycl-cache"
       LLAMA_API_KEY: "${WOW_DECIDER_TOKEN:?set WOW_DECIDER_TOKEN (ASCII) in the file passed with --env-file}"
     cap_drop: [ALL]
     security_opt:

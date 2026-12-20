@@ -190,3 +190,27 @@ Append-only. Only the Reviewed: and Status: fields of an entry change.
 - Rule used: none
 - Reviewed: pending
 - Brief: llm-dsl-cwpg1
+
+### 2026-12-20 Egress verify command uses bash with a loopback control
+- ID: 2026-12-20-03
+- Chose: decider/README.md verify command runs under bash and first checks loopback, printing "CHECK BROKEN" if the check itself cannot work
+- Instead of: `docker exec ... sh -c 'exec 3<>/dev/tcp/...'`
+- Why: in the image sh is dash, which has no /dev/tcp, so the old command printed "blocked" while egress was open (found on the hardened container)
+- Confidence: high
+- To undo: revert the README block and the two wiring tests
+- Zone: decide
+- Rule used: Tests prove they can fail
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1
+
+### 2026-12-20 GPU kernel cache kept on the sycl-cache volume
+- ID: 2026-12-20-04
+- Chose: XDG_CACHE_HOME=/tmp/sycl-cache in decider/compose.yaml, so Intel's neo_compiler_cache survives restarts
+- Instead of: SYCL_CACHE_DIR alone, which left the cache in HOME=/tmp (tmpfs); warm starts took 169 s
+- Why: measured warm restart 22 s after the change (cold 161 s)
+- Confidence: high
+- To undo: remove the XDG_CACHE_HOME line
+- Zone: decide
+- Rule used: none
+- Reviewed: pending
+- Brief: llm-dsl-cwpg1

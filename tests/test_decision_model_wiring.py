@@ -400,7 +400,7 @@ def test_decider_readme_egress_has_ip6tables_persistence_and_verify_command():
 
     assert re.search(r"ip6tables -I DOCKER-USER .*-j DROP", r)
     assert "netfilter-persistent" in r
-    assert "docker exec wow-decider sh -c 'exec 3<>/dev/tcp/1.1.1.1/443' && echo EGRESS-OPEN || echo blocked" in r
+    assert "docker exec wow-decider bash -c" in r and 'exec 3<>/dev/tcp/1.1.1.1/443" && echo EGRESS-OPEN || echo blocked' in r
 
 
 def test_decider_readme_documents_docker_user_egress_rule_for_iptables_and_ip6tables_on_the_compose_bridge():
@@ -414,7 +414,8 @@ def test_decider_readme_documents_docker_user_egress_rule_for_iptables_and_ip6ta
 def test_decider_readme_verify_command_checks_egress_from_inside_the_container():
     r = (ROOT / "decider/README.md").read_text()
 
-    assert "docker exec wow-decider sh -c 'exec 3<>/dev/tcp/1.1.1.1/443'" in r
+    assert 'exec 3<>/dev/tcp/127.0.0.1/8080" || { echo "CHECK BROKEN' in r
+    assert "docker exec wow-decider sh -c" not in r
     assert "EGRESS-OPEN" in r and "blocked" in r
 
 
@@ -459,3 +460,9 @@ def test_gitignore_actually_ignores_lock_and_tmp_via_git_check_ignore():
                        cwd=ROOT, capture_output=True, text=True)
 
     assert r.stdout.split() == ["docs/ways-of-working/.decider-state.lock", "docs/ways-of-working/.decider-state.tmp"]
+
+
+def test_compose_keeps_gpu_kernel_cache_on_the_sycl_cache_volume():
+    c = (ROOT / "decider/compose.yaml").read_text()
+    assert 'XDG_CACHE_HOME: "/tmp/sycl-cache"' in c
+    assert "/tmp/sycl-cache" in c.split("volumes:")[1] if "volumes:" in c else False

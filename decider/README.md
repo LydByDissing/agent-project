@@ -115,11 +115,14 @@ Verify. This command must print `blocked`; `EGRESS-OPEN` means the rule is not
 working (step 5 must still work):
 
 ```bash
-docker exec wow-decider sh -c 'exec 3<>/dev/tcp/1.1.1.1/443' && echo EGRESS-OPEN || echo blocked
+docker exec wow-decider bash -c '
+  timeout 5 bash -c "exec 3<>/dev/tcp/127.0.0.1/8080" || { echo "CHECK BROKEN (loopback control failed)"; exit 2; }
+  timeout 5 bash -c "exec 3<>/dev/tcp/1.1.1.1/443" && echo EGRESS-OPEN || echo blocked'
 ```
 
-(If the image's `sh` has no `/dev/tcp`, the command also prints `blocked`; then
-check with `curl -m 5 https://1.1.1.1` if curl is in the image.)
+Use `bash`, not `sh`: in this image `sh` is `dash`, which has no `/dev/tcp`, so an
+`sh` check prints `blocked` even when traffic flows. The loopback control makes a
+broken check fail loudly instead of looking safe.
 
 Persist the rules, or they are gone after a reboot: install `iptables-persistent`
 (or `netfilter-persistent`) and run `sudo netfilter-persistent save`, then repeat
