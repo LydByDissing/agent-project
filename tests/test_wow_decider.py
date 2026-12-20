@@ -804,13 +804,13 @@ def test_context_window_error_retries_once_with_a_smaller_payload_and_records_it
     assert len(fake.asks()) == 3
 
 
-def test_context_window_error_on_retry_fails_with_http_ctx_kind(tmp_path, fake, run):
+def test_context_window_error_on_retry_skips_entry_with_ctx_reason_and_continues(tmp_path, fake, run):
     root = make_project(tmp_path, fake, name="ctx3")
     fake.ctx_limit = 10
     _, out = run(root)
-    assert out == "scored 0, skipped 0, failed 1\n"
+    assert out == "scored 0, skipped 1, failed 0\n"
     assert scores(root) == []
-    assert (wow_of(root) / "decider.log").read_text().split()[-1] == "http_ctx"
+    assert (wow_of(root) / "decider.log").read_text().split()[-1] == "ctx"
 
 
 def test_device_missing_before_first_answer_is_read_again_after_it(tmp_path, fake, run):

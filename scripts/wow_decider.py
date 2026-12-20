@@ -1,4 +1,4 @@
-# [origin ref=llm-dsl-wkvk1,llm-dsl-z1eu7,llm-dsl-l4ejk req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-002,REQ-DECISION-MODEL-003,REQ-DECISION-MODEL-005,REQ-DECISION-MODEL-006,REQ-DECISION-MODEL-008,REQ-DECISION-MODEL-009 c4=sdd_skills/decision_scorer]
+# [origin ref=llm-dsl-wkvk1,llm-dsl-z1eu7,llm-dsl-l4ejk,llm-dsl-fuuos req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-002,REQ-DECISION-MODEL-003,REQ-DECISION-MODEL-005,REQ-DECISION-MODEL-006,REQ-DECISION-MODEL-008,REQ-DECISION-MODEL-009 c4=sdd_skills/decision_scorer]
 #   [intent]Score pending decisions.md entries once per content version with the local SystemOne model over loopback and append hash-chained lines to scores.jsonl, silently and never blocking work.[/intent]
 # [/origin]
 
@@ -76,6 +76,26 @@ def sha(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
+def derive_ids(entries: list) -> list:
+    """One ID per entry, in order. entries: dicts with "date" (heading date or None) and "written"
+    (the '- ID:' value or None). A written ID stands as written; an entry without one gets the highest
+    NN already used for its date (written or derived) + 1. No date and no written ID gives None."""
+    top, out = {}, []
+    for e in entries:
+        written, date = e.get("written") or None, e.get("date")
+        wm = re.match(r"^(\d{4}-\d{2}-\d{2})-(\d+)$", written or "")
+        if wm:
+            top[wm.group(1)] = max(top.get(wm.group(1), 0), int(wm.group(2)))
+        if written:
+            out.append(written)
+        elif date:
+            top[date] = top.get(date, 0) + 1
+            out.append(f"{date}-{top[date]:02d}")
+        else:
+            out.append(written)
+    return out
+
+
 def parse_entries(text: str) -> list:
     out = []
     cur = None
@@ -88,20 +108,19 @@ def parse_entries(text: str) -> list:
             cur = None
         elif cur is not None:
             cur["lines"].append(ln)
-    seen = {}
     for e in out:
         f = {}
         for ln in e["lines"][1:]:
             m = FIELD.match(ln)
             if m and m.group(1) not in f:
                 f[m.group(1)] = m.group(2).strip()
-        seen[e["date"]] = seen.get(e["date"], 0) + 1
         e["fields"] = f
-        e["id"] = f.get("ID") or f"{e['date']}-{seen[e['date']]:02d}"
         kept = [ln for ln in e["lines"] if not re.match(r"^(?:- )?(?:Confidence|Reviewed):", ln)]
         e["text"] = "\n".join(kept).strip()
         e["hash"] = sha(e["text"].encode())
-    ids = [e["id"] for e in out]
+    ids = derive_ids([{"date": e["date"], "written": e["fields"].get("ID")} for e in out])
+    for e, i in zip(out, ids):
+        e["id"] = i
     for e in out:
         e["ambiguous"] = ids.count(e["id"]) > 1
     return out
@@ -541,7 +560,14 @@ def locked(root: Path, now: float, mode: str, env=None) -> tuple:
                     continue
                 state, texts = res
                 cut = cut + ["retry_ctx"]
-                resp = cl.ask(state, left())
+                try:
+                    resp = cl.ask(state, left())
+                except Fail as x2:
+                    if str(x2) != "http_ctx":
+                        raise
+                    skip(e, "ctx")
+                    log_fail(root, st, h, "ctx", iso)
+                    continue
             ms = int((time.monotonic() - t0) * 1000)
             if ctx is not None and parse_answers(resp)[2] >= ctx:
                 skip(e, "truncated")
@@ -716,6 +742,10 @@ def evaluate(root: Path, env=None) -> str:
         return "evaluate: cannot read git history or decisions.md; nothing evaluated"
     rev = [e for e in cur if not e["ambiguous"] and e["fields"].get("Reviewed", "").split(" ")[0] in ("agreed", "corrected") and e["id"] in info]
     out.append(f"reviewed entries (agreed or corrected): {len(rev)}; corrected: {sum(1 for e in rev if e['fields']['Reviewed'].startswith('corrected'))}")
+    amb = [e for e in cur if e["ambiguous"] and e["fields"].get("Reviewed", "").split(" ")[0] in ("agreed", "corrected")]
+    amb_cor = sum(1 for e in amb if e["fields"]["Reviewed"].startswith("corrected"))
+    if any(e["ambiguous"] for e in cur):
+        out.append("ambiguous IDs in decisions.md: " + ", ".join(sorted({e["id"] for e in cur if e["ambiguous"]})))
     good, rep, nl = read_valid(root / WOW / "scores.jsonl", info)
     out.append(f"score lines read: {nl}; valid: {len(good)}")
     out += [f"  {r}" for r in rep]
@@ -739,6 +769,25 @@ def evaluate(root: Path, env=None) -> str:
             last = sig
         out.append(f"  {k[0] or '(no device)'} / {k[1]}: " + ("no change" if not ch else f"{len(ch)} change(s)"))
         out += ch
+    out.append("series changes by (model, prompt_version; first line, then each change of device_label, backend or cfg):")
+    bym = {}
+    for j in good:
+        bym.setdefault((j["model"], j["prompt_version"]), []).append(j)
+    for k in sorted(bym):
+        last = None
+        ch = []
+        for j in bym[k]:
+            sig = (j["device"] or "", j.get("backend"), j.get("cfg"))
+            if last is not None and sig != last:
+                for name, a, b in zip(("device_label", "backend", "cfg"), last, sig):
+                    if a != b:
+                        ch.append(f"    line {j['_line']}: {name} {a or '(none)'} -> {b or '(none)'}")
+            last = sig
+        out.append(f"  {k[0]} / {k[1]}: " + ("no change" if not ch else f"{len(ch)} change(s)"))
+        out += ch
+    devs = sorted({sc_["device"] or "(none)" for g in groups.values() for sc_ in g.values()})
+    if len(devs) > 1:
+        out.append(f"warning: valid scores of reviewed entries span {len(devs)} device labels ({', '.join(devs)}); compare them only within one device")
     if not groups:
         out.append("no valid scores for reviewed entries: too little data to conclude")
         return "\n".join(out)
@@ -753,6 +802,8 @@ def evaluate(root: Path, env=None) -> str:
         unc = sum(1 for e in un if e["fields"]["Reviewed"].startswith("corrected"))
         sk = sum(1 for e in un if e["id"] in skipped)
         out.append(f"  reviewed entries skipped or never scored: {len(un)} ({sk} in skipped state), of which corrected: {unc}")
+        if amb:
+            out.append(f"  reviewed entries with ambiguous IDs: {len(amb)}, of which corrected: {amb_cor}")
         passes = []
         for name, drop in (("with flagged entries", False), ("without flagged entries", True)):
             ents = [byid[i] for i in sorted(sc, key=lambda i: cur.index(byid[i])) if not (drop and sc[i].get("flagged"))]

@@ -1,8 +1,9 @@
-# [origin ref=llm-dsl-gd64,llm-dsl-3h0c,llm-dsl-95ea,llm-dsl-3ctpf req=REQ-WAYS-OF-WORKING-008,REQ-WAYS-OF-WORKING-014,REQ-DECISION-MODEL-001 c4=sdd_skills/ways_of_working_skill]
+# [origin ref=llm-dsl-gd64,llm-dsl-3h0c,llm-dsl-95ea,llm-dsl-3ctpf,llm-dsl-fuuos req=REQ-WAYS-OF-WORKING-008,REQ-WAYS-OF-WORKING-014,REQ-DECISION-MODEL-001 c4=sdd_skills/ways_of_working_skill]
 #   [intent]Checker and tests that docs/ways-of-working/decisions.md history only grows; Reviewed/Status changes of Zone: stop entries are reported for operator confirmation.[/intent]
 # [/origin]
 
 import difflib
+import importlib.util
 import re
 import subprocess
 from pathlib import Path
@@ -11,6 +12,9 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 LOG = "docs/ways-of-working/decisions.md"
+_spec = importlib.util.spec_from_file_location("wow_decider_for_log_check", ROOT / "scripts" / "wow_decider.py")
+_WD = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_WD)
 
 
 def _git(repo, *args):
@@ -108,22 +112,14 @@ def _compare_entry(c, old_start, old, new, failures, confirm):
 
 
 def _entry_ids(entries):
-    """Per entry the ID: the written '- ID: <date>-<NN>' line, else derived as the highest NN used so far
-    on the heading's date (written or derived) + 1. None when the heading has no leading date."""
-    top, out = {}, []
+    """Per entry the ID, derived by the scorer's own rule (scripts/wow_decider.derive_ids): the written
+    '- ID: <date>-<NN>' line, else the highest NN used so far on the heading's date + 1."""
+    items = []
     for _, lines in entries:
         written = next((m.group(1) for _, t in lines[1:] if (m := re.match(r"^ID:\s*(\S+)\s*$", _norm(t)))), None)
         d = re.match(r"^###\s+(\d{4}-\d{2}-\d{2})\b", lines[0][1])
-        wm = re.match(r"^(\d{4}-\d{2}-\d{2})-(\d+)$", written or "")
-        if wm:
-            top[wm.group(1)] = max(top.get(wm.group(1), 0), int(wm.group(2)))
-            out.append(written)
-        elif d:
-            top[d.group(1)] = top.get(d.group(1), 0) + 1
-            out.append(f"{d.group(1)}-{top[d.group(1)]:02d}")
-        else:
-            out.append(written)
-    return out
+        items.append({"date": d.group(1) if d else None, "written": written})
+    return _WD.derive_ids(items)
 
 
 def check_commit(repo, commit, path=LOG):

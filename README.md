@@ -57,8 +57,10 @@ with a local model. It never changes what agents do and agents never read the sc
 
 - Opt in with `docs/ways-of-working/decider.json` (backend, host, port, model,
   time budget). Without the file the hook does nothing. The bearer token and
-  port (`WOW_DECIDER_TOKEN`, `WOW_DECIDER_PORT`) belong together in the operator's
-  environment or together in the project-root `.env`, never in git. The token
+  port (`WOW_DECIDER_TOKEN`, `WOW_DECIDER_PORT`) belong together in the
+  project-root `.env` (git-ignored, read only by the scorer and compose), never
+  in git. Prefer that over exporting them in your shell: a token in the agent's
+  environment is readable by the agent (`env`, `printenv`). The token
   must be ASCII. The container gets it as `LLAMA_API_KEY` through
   `docker compose --env-file <project .env>`.
 - Two backends: `studio` (Unsloth Studio, uses the model loaded there) and
