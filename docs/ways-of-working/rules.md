@@ -75,6 +75,20 @@ Built-in zones apply (skills/ways-of-working/SKILL.md). Project adjustments:
 - Why: memory (stacked PRs land on base).
 - Ask me when: always — tagging is Stop.
 
+### Vendor guide and known-good setup first
+- Rule: for GPU, driver or container setup, follow the vendor's documented procedure and the operator's own working setup before adapting another tool's internals.
+- ✅ Ran llama.cpp SYCL per Intel's guide: only the B50's devices, `--init`, one Level Zero device.
+- ❌ Copied Studio's launch flags and passed all of `/dev/dri`, which hung the driver.
+- Why: run d356a05c — the operator had it working before only by following the Intel guide.
+- Ask me when: no guide or known-good setup exists.
+
+### Check resource fit and probe with one item before heavy loads
+- Rule: check free VRAM and RAM, and what else uses them, then run a single item before a batch.
+- ✅ Checked free VRAM, then scored one entry before ten.
+- ❌ Loaded a 4B model on the CPU without checking, and it crashed the machine.
+- Why: run d356a05c — a CPU load crashed the machine; a container held 7 GB unnoticed.
+- Ask me when: a load needs most of the free memory.
+
 ## Enforcement
 
 Approved 2026-12-19 and applied:
@@ -93,4 +107,4 @@ Approved 2026-12-19 and applied:
 Rests on instructions alone: secrets, customer data, auth logic, spending,
 "outside the brief", protected-set edits through Bash, and the
 self-protection of settings. Bash rules match command text only.
-Approved: 2026-12-19 by operator, sha256=be5c52e8b0f8f552757fdc9f5dd50c0b07916feec71c1b2f5d84e269ab244253, answer="Approve all 8 rules"
+Approved: 2026-12-20 by operator, sha256=10fa54c51075d4d52e280abcdb361fd16b39a3de714bc7cd06c99278aca10969, answer="Save both (Recommended)"

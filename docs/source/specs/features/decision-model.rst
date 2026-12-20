@@ -182,7 +182,9 @@ Requirements
        hostile; it must not change what is asked. The model's input window is
        small. The agent's confidence must not leak into the second opinion.
    :acceptance: Given an entry, the payload ``state`` holds, between
-       delimiters made fresh for each call from a random token, as data: the
+       delimiters derived from a hash of the payload itself (so an entry
+       cannot contain its own delimiter, and repeated runs send identical
+       input), as data: the
        entry without its ``Confidence`` and ``Reviewed`` lines; Goal, Not in
        scope and When in doubt from the brief it names (if found); the zone
        definitions including the project's Stop list from rules.md; and only
