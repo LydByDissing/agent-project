@@ -1,4 +1,4 @@
-# [origin ref=llm-dsl-tcind req=REQ-DECISION-MODEL-007,REQ-DECISION-MODEL-009 c4=sdd_skills/decision_scorer]
+# [origin ref=llm-dsl-tcind,llm-dsl-3ctpf req=REQ-DECISION-MODEL-007,REQ-DECISION-MODEL-009 c4=sdd_skills/decision_scorer]
 #   [intent]Prove `wow_decider.py evaluate` is a fair, tamper-evident comparison: only agreed/corrected entries, only scores hash-chained, committed before the review commit and non-back-dated, groups never mixed, hand-computed top-20% hits, flagged views, loud about skipped/unscored entries and series changes, and honest ("too little data", "not run") when it cannot conclude.[/intent]
 # [/origin]
 
@@ -124,6 +124,7 @@ class FakeLlm:
         self.models = [BASELINE]
         self.chat_status = 200
         self.probs = {}
+        self.texts = {}
         self.text = None
         fake = self
 
@@ -149,8 +150,10 @@ class FakeLlm:
                 if fake.chat_status != 200:
                     return self.reply(fake.chat_status, {"error": "boom"})
                 content = body["messages"][0]["content"]
-                p = next((v for k, v in fake.probs.items() if k in content), 0.0)
-                self.reply(200, {"choices": [{"message": {"content": fake.text if fake.text is not None else str(p)}}]})
+                state = content.split("\n\n", 1)[1]  # exact stored state, after the question
+                p = fake.probs.get(state, 0.0)
+                reply = fake.texts.get(state, fake.text if fake.text is not None else str(p))
+                self.reply(200, {"choices": [{"message": {"content": reply}}]})
 
         self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
         self.port = self.srv.server_address[1]
@@ -637,7 +640,6 @@ def test_evaluate_phase_two_rule_not_met_when_baseline_is_the_close_alternative(
     # baseline puts 14 corrections (i000.. are dm hits; use i017..i030) plus 6 agreed in its top 20
     top = cor[17:31] + ids[34:40]
     fake.probs = {f"state-{i}": 0.9 for i in top}
-    fake.probs.update({})
     out = ev(root, fake.env()).split("\n")
     assert "    baseline LLM: 14 of 34 corrections (41%)" in out
     assert RULE + "not met" in out
@@ -724,15 +726,29 @@ def test_evaluate_baseline_request_is_temperature_zero_with_question_and_stored_
     assert "state-e1" in c
 
 
-def test_evaluate_baseline_uses_first_number_and_ignores_think_block(tmp_path, fake):
+def test_evaluate_baseline_uses_first_number_after_think_block_per_entry(tmp_path, fake):
+    # Right parse (after the think block): e2 0.3 > e1 0.2 -> corrected e2 on top -> hit.
+    # Wrong parse (number inside <think>): e1 0.99 > e2 0.01 -> agreed e1 on top -> no hit.
     root, h = build(tmp_path, [("e1", "high", "agreed"), ("e2", "high", "corrected")])
     write_scores(root, [line("e1", h, 0, 0.1), line("e2", h, 1, 0.1)])
     set_port(root, fake.port)
-    fake.text = "<think>maybe 0.99 for sure</think> 0.3 rather than 0.9"
+    fake.texts = {
+        "state-e1": "<think>maybe 0.99 for sure</think> 0.2 rather than 0.9",
+        "state-e2": "<think>maybe 0.01 only</think> 0.3 rather than 0.1",
+    }
     out = ev(root, fake.env()).split("\n")
-    # all baseline probs equal 0.3: ties keep file order, top 1 of 2 is e1 (agreed) -> 0 of 1
-    assert "    baseline LLM: 0 of 1 corrections (0%)" in out
+    assert "    baseline LLM: 1 of 1 corrections (100%)" in out
     assert "baseline LLM (Qwen/Qwen3-0.6B): not run" not in "\n".join(out)
+
+
+def test_evaluate_baseline_takes_first_number_not_a_later_one_per_entry(tmp_path, fake):
+    # first numbers: e1 0.8, e2 0.2; later numbers invert that. Only the first-number parse puts agreed e1 on top.
+    root, h = build(tmp_path, [("e1", "high", "agreed"), ("e2", "high", "corrected")])
+    write_scores(root, [line("e1", h, 0, 0.1), line("e2", h, 1, 0.1)])
+    set_port(root, fake.port)
+    fake.texts = {"state-e1": "0.8 and later 0.1", "state-e2": "0.2 and later 0.9"}
+    out = ev(root, fake.env()).split("\n")
+    assert "    baseline LLM: 0 of 1 corrections (0%)" in out
 
 
 def test_evaluate_baseline_ranks_by_probability_when_it_runs(tmp_path, fake):

@@ -1,4 +1,4 @@
-# [origin ref=llm-dsl-gd64,llm-dsl-3h0c,llm-dsl-95ea req=REQ-WAYS-OF-WORKING-008,REQ-WAYS-OF-WORKING-014 c4=sdd_skills/ways_of_working_skill]
+# [origin ref=llm-dsl-gd64,llm-dsl-3h0c,llm-dsl-95ea,llm-dsl-3ctpf req=REQ-WAYS-OF-WORKING-008,REQ-WAYS-OF-WORKING-014,REQ-DECISION-MODEL-001 c4=sdd_skills/ways_of_working_skill]
 #   [intent]Checker and tests that docs/ways-of-working/decisions.md history only grows; Reviewed/Status changes of Zone: stop entries are reported for operator confirmation.[/intent]
 # [/origin]
 
@@ -455,3 +455,24 @@ def test_distinct_written_ids_pass(repo):
     _commit(repo, a + "\n" + b)
     f, _ = check_history(repo)
     assert f == []
+
+
+def test_new_entry_with_id_one_above_the_highest_used_for_the_date_passes(repo):
+    a = ENTRY_A  # no ID: derived 2026-01-01-01
+    b = ENTRY_A.replace("### 2026-01-01 A", "### 2026-01-01 B").replace("- Chose", "- ID: 2026-01-01-03\n- Chose")
+    c = ENTRY_A.replace("### 2026-01-01 A", "### 2026-01-01 C").replace("- Chose", "- ID: 2026-01-01-04\n- Chose")
+    _commit(repo, a + "\n" + b)
+    _commit(repo, a + "\n" + b + "\n" + c)
+    f, _ = check_history(repo)
+    assert f == []
+
+
+def test_new_entry_without_id_after_a_written_id_derives_highest_plus_one_and_clashes_with_a_later_same_id(repo):
+    b = ENTRY_A.replace("- Chose", "- ID: 2026-01-01-05\n- Chose")
+    _commit(repo, b)
+    derived = ENTRY_A.replace("### 2026-01-01 A", "### 2026-01-01 B")  # derives ...-06
+    clash = ENTRY_A.replace("### 2026-01-01 A", "### 2026-01-01 C").replace("- Chose", "- ID: 2026-01-01-06\n- Chose")
+    _commit(repo, b + "\n" + derived)
+    _commit(repo, b + "\n" + derived + "\n" + clash)
+    f, _ = check_history(repo)
+    assert len(f) == 1 and "duplicate ID 2026-01-01-06 in entry '### 2026-01-01 C'" in f[0]

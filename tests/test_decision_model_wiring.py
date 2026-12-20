@@ -1,4 +1,4 @@
-# [origin ref=llm-dsl-ppdcs,llm-dsl-uf98s req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-004,REQ-DECISION-MODEL-008,REQ-DECISION-MODEL-010 c4=sdd_skills/ways_of_working_skill]
+# [origin ref=llm-dsl-ppdcs,llm-dsl-uf98s,llm-dsl-3ctpf req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-004,REQ-DECISION-MODEL-008,REQ-DECISION-MODEL-010 c4=sdd_skills/ways_of_working_skill]
 #   [intent]Doc-contract and wiring tests for the decision model phase 1: the async PostToolUse hook entry, the agent-project decider.json, entry ID and Rule used, the hidden-scores wording in the skill, the protected decider/** path, the pinned container recipe and its loopback-only hardened compose file, gitignore of local data, the minor release bump and the README section.[/intent]
 # [/origin]
 
@@ -177,6 +177,45 @@ def _compose() -> dict:
     return yaml.safe_load((ROOT / "decider/compose.yaml").read_text())
 
 
+def _cmd() -> list:
+    df = (ROOT / "decider/Dockerfile").read_text().replace("\\\n", " ")
+    m = re.search(r"^CMD (\[.*\])\s*$", df, re.M)
+    assert m, "no exec-form CMD in decider/Dockerfile"
+    return json.loads(m.group(1))
+
+
+def _flag(cmd: list, name: str):
+    assert cmd.count(name) == 1, name
+    return cmd[cmd.index(name) + 1]
+
+
+def test_dockerfile_cmd_offloads_all_layers_to_the_first_gpu_with_one_slot():
+    cmd = _cmd()
+    assert _flag(cmd, "-ngl") == "99"
+    assert _flag(cmd, "--split-mode") == "none"
+    assert _flag(cmd, "--main-gpu") == "0"
+    assert _flag(cmd, "--parallel") == "1"
+
+
+def test_dockerfile_cmd_context_batch_and_ubatch_are_all_4096_with_flash_attention():
+    cmd = _cmd()
+    assert [_flag(cmd, f) for f in ("-c", "-b", "-ub")] == ["4096", "4096", "4096"]
+    assert _flag(cmd, "--flash-attn") == "on"
+
+
+def test_dockerfile_cmd_alias_carries_the_model_hash_prefix_and_listens_on_8080():
+    _, model, _ = _doc_values()
+    cmd = _cmd()
+    assert _flag(cmd, "--alias") == f"kev-4b-{model[:8]}"
+    assert _flag(cmd, "--port") == "8080"
+
+
+def test_dockerfile_cmd_check_detects_a_changed_flag_negative_control():
+    cmd = _cmd()
+    changed = ["2048" if x == "4096" else x for x in cmd]
+    assert [_flag(changed, f) for f in ("-c", "-b", "-ub")] != ["4096", "4096", "4096"]
+
+
 def test_compose_publishes_only_loopback_9931():
     assert _ports_only_loopback(_compose())
 
@@ -188,15 +227,42 @@ def test_compose_devices_are_one_render_and_one_card():
     assert re.fullmatch(r"/dev/dri/card\d+:/dev/dri/card\d+", devs[1])
 
 
-def test_compose_hardening():
-    s = _compose()["services"]["wow-decider"]
+def _svc(compose=None) -> dict:
+    return (compose or _compose())["services"]["wow-decider"]
+
+
+def test_compose_runs_init_and_drops_all_capabilities_without_new_privileges():
+    s = _svc()
     assert s["init"] is True
     assert s["cap_drop"] == ["ALL"]
     assert "no-new-privileges:true" in s["security_opt"]
+
+
+def test_compose_filesystem_is_read_only_and_not_privileged():
+    s = _svc()
     assert s["read_only"] is True
-    assert "env_file" not in s
     assert not s.get("privileged")
+
+
+def test_compose_passes_no_env_file_and_joins_no_host_network():
+    s = _svc()
+    assert "env_file" not in s
     assert "network_mode" not in s
+
+
+def test_compose_restarts_unless_stopped():
+    assert _svc()["restart"] == "unless-stopped"
+
+
+def test_compose_selects_the_level_zero_gpu_and_enables_sysman():
+    env = _svc()["environment"]
+    assert env["ONEAPI_DEVICE_SELECTOR"] == "level_zero:0"
+    assert env["ZES_ENABLE_SYSMAN"] == "1"
+
+
+def test_compose_api_key_comes_from_the_operators_wow_decider_token_and_is_required():
+    key = _svc()["environment"]["LLAMA_API_KEY"]
+    assert key.startswith("${WOW_DECIDER_TOKEN:?") and key.endswith("}")
 
 
 def test_negative_control_compose_port_binding_detects_exposure():
@@ -287,15 +353,15 @@ def test_skill_failures_subcommand_is_a_real_scorer_command():
     assert r.stdout == "scoring failures: 0\n" and r.returncode == 0
 
 
-def _compose() -> dict:
-    return yaml.safe_load((ROOT / "decider/compose.yaml").read_text())
+def _cache_mounts(compose: dict) -> list:
+    svc = next(iter(compose["services"].values()))
+    return [v for v in svc.get("volumes", []) if str(v).endswith(":/tmp/sycl-cache")]
 
 
 def test_compose_mounts_named_volume_at_sycl_cache():
     c = _compose()
-    svc = next(iter(c["services"].values()))
+    mounts = _cache_mounts(c)
 
-    mounts = [v for v in svc["volumes"] if str(v).endswith(":/tmp/sycl-cache")]
     assert len(mounts) == 1
     name = mounts[0].split(":")[0]
     assert not name.startswith(("/", ".", "~")) and name in c["volumes"]
@@ -308,12 +374,12 @@ def test_compose_keeps_read_only_and_tmpfs_tmp_alongside_cache_volume():
     assert any(str(t).startswith("/tmp") for t in svc["tmpfs"])
 
 
-def test_compose_cache_volume_detects_missing_mount_negative_control():
+def test_compose_cache_mount_check_detects_a_removed_mount_negative_control():
     c = copy.deepcopy(_compose())
     svc = next(iter(c["services"].values()))
     svc["volumes"] = [v for v in svc.get("volumes", []) if "sycl-cache" not in str(v)]
 
-    assert not [v for v in svc["volumes"] if str(v).endswith(":/tmp/sycl-cache")]
+    assert _cache_mounts(c) == []
 
 
 def test_dockerfile_seeds_sycl_cache_owned_by_uid_10001():
@@ -335,6 +401,26 @@ def test_decider_readme_egress_has_ip6tables_persistence_and_verify_command():
     assert re.search(r"ip6tables -I DOCKER-USER .*-j DROP", r)
     assert "netfilter-persistent" in r
     assert "docker exec wow-decider sh -c 'exec 3<>/dev/tcp/1.1.1.1/443' && echo EGRESS-OPEN || echo blocked" in r
+
+
+def test_decider_readme_documents_docker_user_egress_rule_for_iptables_and_ip6tables_on_the_compose_bridge():
+    r = (ROOT / "decider/README.md").read_text()
+    bridge = _compose()["networks"]["decider"]["driver_opts"]["com.docker.network.bridge.name"]
+
+    for tool in ("iptables", "ip6tables"):
+        assert re.search(rf"^sudo {tool}\s+-I DOCKER-USER -i {bridge} ! -o {bridge} .*-j DROP$", r, re.M), tool
+
+
+def test_decider_readme_verify_command_checks_egress_from_inside_the_container():
+    r = (ROOT / "decider/README.md").read_text()
+
+    assert "docker exec wow-decider sh -c 'exec 3<>/dev/tcp/1.1.1.1/443'" in r
+    assert "EGRESS-OPEN" in r and "blocked" in r
+
+
+def test_compose_decider_network_is_not_internal_because_that_would_kill_the_published_port():
+    s = _svc()
+    assert not any(n for n in s["networks"] if _compose()["networks"].get(n, {}).get("internal"))
 
 
 def test_decider_readme_states_container_has_outbound_until_rule_applied():
