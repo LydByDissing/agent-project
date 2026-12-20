@@ -1,4 +1,4 @@
-# [origin ref=llm-dsl-wkvk1,llm-dsl-z1eu7,llm-dsl-l4ejk,llm-dsl-fuuos,llm-dsl-1gqio req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-002,REQ-DECISION-MODEL-003,REQ-DECISION-MODEL-005,REQ-DECISION-MODEL-006,REQ-DECISION-MODEL-008,REQ-DECISION-MODEL-009 c4=sdd_skills/decision_scorer]
+# [origin ref=llm-dsl-wkvk1,llm-dsl-z1eu7,llm-dsl-l4ejk,llm-dsl-fuuos,llm-dsl-1gqio,llm-dsl-97g1j req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-002,REQ-DECISION-MODEL-003,REQ-DECISION-MODEL-005,REQ-DECISION-MODEL-006,REQ-DECISION-MODEL-008,REQ-DECISION-MODEL-009 c4=sdd_skills/decision_scorer]
 #   [intent]Score pending decisions.md entries once per content version with the local SystemOne model over loopback and append hash-chained lines to scores.jsonl, silently and never blocking work.[/intent]
 # [/origin]
 
@@ -526,13 +526,27 @@ def locked(root: Path, now: float, mode: str, env=None) -> tuple:
     skeys = {(s.get("id"), s.get("hash")) for s in skipped}
     todo = [e for e in entries if pending(e) and (e["id"], e["hash"]) not in keys | skeys]
     ns = nf = n = 0
+    cfg0 = None
     efail = {k: v for k, v in (st.get("entry_fails") or {}).items() if type(v) is int} if isinstance(st.get("entry_fails"), dict) else {}
+    unproven = []
+    proven = False
     def skip(e, why):
         nonlocal ns
-        skipped.append({"id": e["id"], "hash": e["hash"], "reason": why})
+        rec = {"id": e["id"], "hash": e["hash"], "reason": why}
+        if cfg0 is not None:
+            rec.update({"cfg": cfg_hash(cfg0), "model": mid or cfg0["model"], "device": dev})
+        skipped.append(rec)
         ns += 1
+    def charge(e, kind):
+        ek = f"{e['id']}|{e['hash']}"
+        n_f = efail.get(ek, 0) + 1
+        efail[ek] = n_f
+        if n_f >= ENTRY_FAILS:
+            efail.pop(ek, None)
+            skip(e, kind)
+            log_fail(root, st, h, f"entry_{kind}", iso)
     try:
-        cfg = load_cfg(root)
+        cfg = cfg0 = load_cfg(root)
         rules = (wow / "rules.md").read_text(errors="replace") if (wow / "rules.md").is_file() else ""
         zones = ZONES + "\n" + stop_lines(rules)
         cl = None
@@ -543,7 +557,7 @@ def locked(root: Path, now: float, mode: str, env=None) -> tuple:
         def left() -> float:
             return max(1, min(cfg["timeout_s"], end - time.monotonic()))
         def connect():
-            nonlocal cl, dev, mid, ctx, cfg
+            nonlocal cl, dev, mid, ctx, cfg, clamped
             token, port = load_token(root, env)
             if not token:
                 raise Fail("no_token")
@@ -552,12 +566,35 @@ def locked(root: Path, now: float, mode: str, env=None) -> tuple:
             if port != str(cfg["port"]):
                 raise Fail("port_mismatch")
             cl = Client(cfg, token)
-            cl.health(left())
-            if cl.llama():
-                mid, ctx = cl.pick(left())
-                dev = cfg["device_label"]
+            try:
+                cl.health(left())
+                if cl.llama():
+                    mid, ctx = cl.pick(left())
+                    dev = cfg["device_label"]
+                else:
+                    dev = cl.device()
+            except Fail:
+                cl = None
+                raise
+            if cl.llama() and cfg["max_input_chars"] > 3 * ctx:
+                cfg = {**cfg, "max_input_chars": 3 * ctx}
+                cl.cfg = cfg
+                clamped = True
+        pmap = {(e["id"], e["hash"]): e for e in entries if pending(e)}
+        def retryable(s):
+            return (s.get("id"), s.get("hash")) in pmap and entry_level(str(s.get("reason"))) and "cfg" in s
+        if any(retryable(s) for s in skipped):
+            try:
+                connect()
+            except Fail:
+                ...
             else:
-                dev = cl.device()
+                ident = (cfg_hash(cfg0), mid or cfg0["model"], dev)
+                for s in [s for s in skipped if retryable(s)]:
+                    if (s["cfg"], s.get("model"), s.get("device")) != ident:
+                        skipped.remove(s)
+                        todo.append(pmap[(s["id"], s["hash"])])
+                end = t0r + min(cfg["max_run_s"], cfg["base_s"] + cfg["per_entry_s"] * len(todo))
         for e in todo:
             if e["invalid_id"]:
                 skip(e, "invalid_id")
@@ -570,10 +607,6 @@ def locked(root: Path, now: float, mode: str, env=None) -> tuple:
                 break
             if cfg["backend"] == "llama" and cl is None:
                 connect()
-                if cfg["max_input_chars"] > 3 * ctx:
-                    cfg = {**cfg, "max_input_chars": 3 * ctx}
-                    cl.cfg = cfg
-                    clamped = True
             f = e["fields"]
             args = (e, brief_parts(root, f.get("Brief", "")), zones, rule_text(rules, f.get("Rule used", "")))
             tok = delim(args)
@@ -610,17 +643,18 @@ def locked(root: Path, now: float, mode: str, env=None) -> tuple:
                 parse_answers(resp)
             except Fail as x:
                 kind = str(x)
-                if not entry_level(kind):
+                if not entry_level(kind) or (unproven and not proven):
                     raise
-                ek = f"{e['id']}|{e['hash']}"
-                n_f = efail.get(ek, 0) + 1
-                efail[ek] = n_f
-                if n_f < ENTRY_FAILS:
-                    raise
-                efail.pop(ek, None)
-                skip(e, kind)
-                log_fail(root, st, h, f"entry_{kind}", iso)
+                if proven:
+                    charge(e, kind)
+                else:
+                    unproven.append((e, kind))
                 continue
+            if not proven:
+                proven = True
+                for ue, uk in unproven:
+                    charge(ue, uk)
+                unproven.clear()
             efail.pop(f"{e['id']}|{e['hash']}", None)
             ms = int((time.monotonic() - t0) * 1000)
             if ctx is not None and parse_answers(resp)[2] >= ctx:
@@ -634,12 +668,16 @@ def locked(root: Path, now: float, mode: str, env=None) -> tuple:
             partial = False
             keys.add((e["id"], e["hash"]))
             n += 1
+        if unproven:
+            raise Fail(unproven[0][1])
     except Fail as x:
         nf = 1
+        efail.clear()
         st["backoff_until"] = now + BACKOFF_S
         log_fail(root, st, h, str(x), iso)
     except (OSError, UnicodeError):
         nf = 1
+        efail.clear()
         st["backoff_until"] = now + BACKOFF_S
         log_fail(root, st, h, "io", iso)
     st["skipped"] = skipped
