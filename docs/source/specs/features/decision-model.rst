@@ -3,7 +3,7 @@ Decision Model — Second Opinion on Logged Decisions (Phase 1: Record Only)
 
 .. feat:: Decision Model — record-only scoring of logged decisions
    :id: FEAT-DECISION-MODEL
-   :status: approved
+   :status: implemented
 
    A locally hosted decision model gives a second opinion on the choices the
    agent logs in ``docs/ways-of-working/decisions.md`` (FEAT-WAYS-OF-WORKING),
@@ -37,7 +37,7 @@ Requirements
 .. req:: Decision entries carry an ID and the rule used
    :id: REQ-DECISION-MODEL-001
    :links: FEAT-DECISION-MODEL
-   :status: approved
+   :status: implemented
    :rationale: Scores, reviews and evaluation must refer to one entry
        unambiguously, and the scorer sends only the rules that apply.
    :acceptance: Given the ways-of-working skill, every new decisions.md
@@ -60,7 +60,7 @@ Requirements
 .. req:: Each new or edited entry is scored once per version, in the background
    :id: REQ-DECISION-MODEL-002
    :links: FEAT-DECISION-MODEL
-   :status: approved
+   :status: implemented
    :rationale: Scores must exist before the operator reviews, for every
        entry, without anyone remembering to run anything.
    :acceptance: Given a project with ``docs/ways-of-working/decider.json``,
@@ -94,7 +94,7 @@ Requirements
 .. req:: Scoring never blocks, delays or changes work
    :id: REQ-DECISION-MODEL-003
    :links: FEAT-DECISION-MODEL
-   :status: approved
+   :status: implemented
    :rationale: A second opinion that slows or breaks work costs more than
        it gives. A failed score must leave the skill exactly as it is today.
    :acceptance: Given the hook, it is declared ``"async": true`` with a
@@ -117,7 +117,7 @@ Requirements
 .. req:: Scores stay hidden until the entry is reviewed
    :id: REQ-DECISION-MODEL-004
    :links: FEAT-DECISION-MODEL
-   :status: approved
+   :status: implemented
    :rationale: A score seen before review would steer the agent or the
        operator and spoil the evaluation.
    :acceptance: Given the skill, ``work`` and ``review`` never read
@@ -140,7 +140,7 @@ Requirements
 .. req:: No data leaves the machine
    :id: REQ-DECISION-MODEL-005
    :links: FEAT-DECISION-MODEL
-   :status: approved
+   :status: implemented
    :rationale: Decision entries, briefs and rules may describe private
        work. The operator requires that nothing reaches an outside service
        because of this feature.
@@ -177,7 +177,7 @@ Requirements
 .. req:: Fixed questions and a bounded, untrusted payload
    :id: REQ-DECISION-MODEL-006
    :links: FEAT-DECISION-MODEL
-   :status: approved
+   :status: implemented
    :rationale: The entry text is written by the agent and may be wrong or
        hostile; it must not change what is asked. The model's input window is
        small. The agent's confidence must not leak into the second opinion.
@@ -211,7 +211,7 @@ Requirements
 .. req:: One command compares three rankings
    :id: REQ-DECISION-MODEL-007
    :links: FEAT-DECISION-MODEL
-   :status: approved
+   :status: implemented
    :rationale: The decision model is only worth keeping if it finds the
        operator's corrections better than simpler signals. Overall accuracy
        hides this when most choices are agreed.
@@ -239,7 +239,7 @@ Requirements
 .. req:: Opt-in plugin hook and one config file
    :id: REQ-DECISION-MODEL-008
    :links: FEAT-DECISION-MODEL
-   :status: approved
+   :status: implemented
    :rationale: The plugin is shared; projects without a decision model must
        be unaffected. The model will likely change, so its address and
        settings live in one place.
@@ -266,7 +266,7 @@ Requirements
 .. req:: Scores and review times cannot be quietly changed
    :id: REQ-DECISION-MODEL-009
    :links: FEAT-DECISION-MODEL
-   :status: approved
+   :status: implemented
    :rationale: The scored agent can write project files and set commit
        dates. If it could add, remove or back-date score lines, the evaluation
        that decides phase 2 would be worthless (THREAT-SDD-SKILLS-062).
@@ -290,7 +290,7 @@ Requirements
 .. req:: A local container serves the decision model on the GPU
    :id: REQ-DECISION-MODEL-010
    :links: FEAT-DECISION-MODEL
-   :status: approved
+   :status: implemented
    :rationale: Unsloth Studio can only run GGUF decision models through
        llama.cpp on Vulkan or the CPU on this machine. Vulkan lost the GPU
        device repeatedly and took 20 to 40 s per entry; the CPU path crashed
