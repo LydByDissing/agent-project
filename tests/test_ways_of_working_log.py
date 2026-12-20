@@ -1,4 +1,4 @@
-# [origin ref=llm-dsl-gd64,llm-dsl-3h0c,llm-dsl-95ea,llm-dsl-3ctpf,llm-dsl-fuuos req=REQ-WAYS-OF-WORKING-008,REQ-WAYS-OF-WORKING-014,REQ-DECISION-MODEL-001 c4=sdd_skills/ways_of_working_skill]
+# [origin ref=llm-dsl-gd64,llm-dsl-3h0c,llm-dsl-95ea,llm-dsl-3ctpf,llm-dsl-fuuos,llm-dsl-1gqio req=REQ-WAYS-OF-WORKING-008,REQ-WAYS-OF-WORKING-014,REQ-DECISION-MODEL-001 c4=sdd_skills/ways_of_working_skill]
 #   [intent]Checker and tests that docs/ways-of-working/decisions.md history only grows; Reviewed/Status changes of Zone: stop entries are reported for operator confirmation.[/intent]
 # [/origin]
 
@@ -116,7 +116,8 @@ def _entry_ids(entries):
     '- ID: <date>-<NN>' line, else the highest NN used so far on the heading's date + 1."""
     items = []
     for _, lines in entries:
-        written = next((m.group(1) for _, t in lines[1:] if (m := re.match(r"^ID:\s*(\S+)\s*$", _norm(t)))), None)
+        idf = _WD.id_field([t for _, t in lines[1:]])
+        written = idf[1] if idf else None
         d = re.match(r"^###\s+(\d{4}-\d{2}-\d{2})\b", lines[0][1])
         items.append({"date": d.group(1) if d else None, "written": written})
     return _WD.derive_ids(items)
@@ -148,6 +149,11 @@ def check_commit(repo, commit, path=LOG):
                 and _has(lines, "status", "open") and _has(lines, "reviewed", "pending")
             ):
                 failures.append(f"{c}: new stop entry {lines[0][1]!r} must be Status: open, Reviewed: pending")
+    for i, (_, lines) in enumerate(new_entries):
+        if i >= n_old:
+            idf = _WD.id_field([t for _, t in lines[1:]])
+            if idf and not (_WD.id_valid(idf[1]) and idf[0].strip() == f"- ID: {idf[1]}"):
+                failures.append(f"{c}: ID line {idf[0]!r} in entry {lines[0][1]!r} is not exactly '- ID: YYYY-MM-DD-NN'")
     ids = _entry_ids(new_entries)
     for i, eid in enumerate(ids):
         if eid is not None and i >= n_old and eid in ids[:i]:

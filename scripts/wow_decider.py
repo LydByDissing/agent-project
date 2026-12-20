@@ -1,4 +1,4 @@
-# [origin ref=llm-dsl-wkvk1,llm-dsl-z1eu7,llm-dsl-l4ejk,llm-dsl-fuuos req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-002,REQ-DECISION-MODEL-003,REQ-DECISION-MODEL-005,REQ-DECISION-MODEL-006,REQ-DECISION-MODEL-008,REQ-DECISION-MODEL-009 c4=sdd_skills/decision_scorer]
+# [origin ref=llm-dsl-wkvk1,llm-dsl-z1eu7,llm-dsl-l4ejk,llm-dsl-fuuos,llm-dsl-1gqio req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-002,REQ-DECISION-MODEL-003,REQ-DECISION-MODEL-005,REQ-DECISION-MODEL-006,REQ-DECISION-MODEL-008,REQ-DECISION-MODEL-009 c4=sdd_skills/decision_scorer]
 #   [intent]Score pending decisions.md entries once per content version with the local SystemOne model over loopback and append hash-chained lines to scores.jsonl, silently and never blocking work.[/intent]
 # [/origin]
 
@@ -61,6 +61,9 @@ FLAG = re.compile(
 )
 ENTRY_HEAD = re.compile(r"^### (\d{4}-\d{2}-\d{2}) (.*)$")
 FIELD = re.compile(r"^(?:- )?([A-Za-z][A-Za-z ]*?):[ \t]*(.*)$")
+ID_LINE = re.compile(r"^(?:[-*][ \t]+)?[*_]*id[*_]*[ \t]*:[*_]*[ \t]*(.*?)[ \t]*$", re.IGNORECASE)
+ID_VALID = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{2}$")
+ENTRY_FAILS = 3
 
 
 class Fail(Exception):
@@ -77,15 +80,12 @@ def sha(b: bytes) -> str:
 
 
 def derive_ids(entries: list) -> list:
-    """One ID per entry, in order. entries: dicts with "date" (heading date or None) and "written"
-    (the '- ID:' value or None). A written ID stands as written; an entry without one gets the highest
-    NN already used for its date (written or derived) + 1. No date and no written ID gives None."""
     top, out = {}, []
     for e in entries:
         written, date = e.get("written") or None, e.get("date")
-        wm = re.match(r"^(\d{4}-\d{2}-\d{2})-(\d+)$", written or "")
+        wm = ID_VALID.match(written or "")
         if wm:
-            top[wm.group(1)] = max(top.get(wm.group(1), 0), int(wm.group(2)))
+            top[written[:10]] = max(top.get(written[:10], 0), int(written[11:]))
         if written:
             out.append(written)
         elif date:
@@ -96,7 +96,23 @@ def derive_ids(entries: list) -> list:
     return out
 
 
-def parse_entries(text: str) -> list:
+def id_field(lines: list):
+    for ln in lines:
+        m = ID_LINE.match(ln.strip())
+        if m:
+            return ln, m.group(1)
+    return None
+
+
+def id_valid(value) -> bool:
+    return bool(ID_VALID.match(value or ""))
+
+
+def id_malformed(value) -> bool:
+    return bool(value) and not ID_VALID.match(value) and bool(re.match(r"^\d{4}-\d{2}-\d{2}", value))
+
+
+def split_entries(text: str) -> list:
     out = []
     cur = None
     for ln in text.split("\n"):
@@ -109,6 +125,15 @@ def parse_entries(text: str) -> list:
         elif cur is not None:
             cur["lines"].append(ln)
     for e in out:
+        idf = id_field(e["lines"][1:])
+        e["written"] = idf[1] if idf else None
+        e["id_line"] = idf[0] if idf else None
+    return out
+
+
+def parse_entries(text: str) -> list:
+    out = split_entries(text)
+    for e in out:
         f = {}
         for ln in e["lines"][1:]:
             m = FIELD.match(ln)
@@ -118,11 +143,12 @@ def parse_entries(text: str) -> list:
         kept = [ln for ln in e["lines"] if not re.match(r"^(?:- )?(?:Confidence|Reviewed):", ln)]
         e["text"] = "\n".join(kept).strip()
         e["hash"] = sha(e["text"].encode())
-    ids = derive_ids([{"date": e["date"], "written": e["fields"].get("ID")} for e in out])
+    ids = derive_ids([{"date": e["date"], "written": e["written"]} for e in out])
     for e, i in zip(out, ids):
         e["id"] = i
     for e in out:
-        e["ambiguous"] = ids.count(e["id"]) > 1
+        e["invalid_id"] = id_malformed(e["written"])
+        e["ambiguous"] = e["invalid_id"] or ids.count(e["id"]) > 1
     return out
 
 
@@ -461,6 +487,13 @@ def log_fail(root: Path, st: dict, h: str, kind: str, now: str) -> None:
         ...
 
 
+def entry_level(kind: str) -> bool:
+    if kind in ("conn", "json"):
+        return True
+    m = re.fullmatch(r"http_(4\d\d)", kind)
+    return bool(m) and m.group(1) not in ("401", "403")
+
+
 def run(root: Path, now: float, mode: str, env=None) -> tuple:
     wow = root / WOW
     dec = wow / "decisions.md"
@@ -493,6 +526,7 @@ def locked(root: Path, now: float, mode: str, env=None) -> tuple:
     skeys = {(s.get("id"), s.get("hash")) for s in skipped}
     todo = [e for e in entries if pending(e) and (e["id"], e["hash"]) not in keys | skeys]
     ns = nf = n = 0
+    efail = {k: v for k, v in (st.get("entry_fails") or {}).items() if type(v) is int} if isinstance(st.get("entry_fails"), dict) else {}
     def skip(e, why):
         nonlocal ns
         skipped.append({"id": e["id"], "hash": e["hash"], "reason": why})
@@ -525,6 +559,10 @@ def locked(root: Path, now: float, mode: str, env=None) -> tuple:
             else:
                 dev = cl.device()
         for e in todo:
+            if e["invalid_id"]:
+                skip(e, "invalid_id")
+                log_fail(root, st, h, "invalid_id", iso)
+                continue
             if e["ambiguous"]:
                 skip(e, "ambiguous_id")
                 continue
@@ -550,24 +588,40 @@ def locked(root: Path, now: float, mode: str, env=None) -> tuple:
                 cut = cut + ["limit_clamped"]
             t0 = time.monotonic()
             try:
-                resp = cl.ask(state, left())
-            except Fail as x:
-                if str(x) != "http_ctx":
-                    raise
-                res, cut = make_state(*args, int(len(state) * 0.6), tok, ZONES)
-                if res is None:
-                    skip(e, "too_large")
-                    continue
-                state, texts = res
-                cut = cut + ["retry_ctx"]
                 try:
                     resp = cl.ask(state, left())
-                except Fail as x2:
-                    if str(x2) != "http_ctx":
+                except Fail as x:
+                    if str(x) != "http_ctx":
                         raise
-                    skip(e, "ctx")
-                    log_fail(root, st, h, "ctx", iso)
-                    continue
+                    res, cut = make_state(*args, int(len(state) * 0.6), tok, ZONES)
+                    if res is None:
+                        skip(e, "too_large")
+                        continue
+                    state, texts = res
+                    cut = cut + ["retry_ctx"]
+                    try:
+                        resp = cl.ask(state, left())
+                    except Fail as x2:
+                        if str(x2) != "http_ctx":
+                            raise
+                        skip(e, "ctx")
+                        log_fail(root, st, h, "ctx", iso)
+                        continue
+                parse_answers(resp)
+            except Fail as x:
+                kind = str(x)
+                if not entry_level(kind):
+                    raise
+                ek = f"{e['id']}|{e['hash']}"
+                n_f = efail.get(ek, 0) + 1
+                efail[ek] = n_f
+                if n_f < ENTRY_FAILS:
+                    raise
+                efail.pop(ek, None)
+                skip(e, kind)
+                log_fail(root, st, h, f"entry_{kind}", iso)
+                continue
+            efail.pop(f"{e['id']}|{e['hash']}", None)
             ms = int((time.monotonic() - t0) * 1000)
             if ctx is not None and parse_answers(resp)[2] >= ctx:
                 skip(e, "truncated")
@@ -589,6 +643,8 @@ def locked(root: Path, now: float, mode: str, env=None) -> tuple:
         st["backoff_until"] = now + BACKOFF_S
         log_fail(root, st, h, "io", iso)
     st["skipped"] = skipped
+    live = {f"{e['id']}|{e['hash']}" for e in todo}
+    st["entry_fails"] = {k: v for k, v in efail.items() if k in live}
     if not nf and all((e["id"], e["hash"]) in keys or any(s["id"] == e["id"] and s["hash"] == e["hash"] for s in skipped) for e in todo):
         st["last_hash"] = h
         st.pop("backoff_until", None)
