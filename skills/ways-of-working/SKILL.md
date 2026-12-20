@@ -9,7 +9,7 @@ argument-hint: "[guardrails|start <task>|work|review|learn]"
 disable-model-invocation: true
 ---
 
-<!-- [origin ref=llm-dsl-oelz,llm-dsl-6csit req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-003,REQ-DECISION-MODEL-004,REQ-DECISION-MODEL-008,REQ-WAYS-OF-WORKING-001,REQ-WAYS-OF-WORKING-002,REQ-WAYS-OF-WORKING-003,REQ-WAYS-OF-WORKING-004,REQ-WAYS-OF-WORKING-005,REQ-WAYS-OF-WORKING-006,REQ-WAYS-OF-WORKING-007,REQ-WAYS-OF-WORKING-012,REQ-WAYS-OF-WORKING-013,REQ-WAYS-OF-WORKING-014,REQ-WAYS-OF-WORKING-015 c4=sdd_skills/ways_of_working_skill]
+<!-- [origin ref=llm-dsl-oelz,llm-dsl-6csit,llm-dsl-l4ejk req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-003,REQ-DECISION-MODEL-004,REQ-DECISION-MODEL-008,REQ-WAYS-OF-WORKING-001,REQ-WAYS-OF-WORKING-002,REQ-WAYS-OF-WORKING-003,REQ-WAYS-OF-WORKING-004,REQ-WAYS-OF-WORKING-005,REQ-WAYS-OF-WORKING-006,REQ-WAYS-OF-WORKING-007,REQ-WAYS-OF-WORKING-012,REQ-WAYS-OF-WORKING-013,REQ-WAYS-OF-WORKING-014,REQ-WAYS-OF-WORKING-015 c4=sdd_skills/ways_of_working_skill]
   [intent]Method the main agent follows to agree intent once, work inside Free/Decide-and-log/Stop zones, log every choice, and bind approvals to content.[/intent]
 [/origin] -->
 
@@ -191,9 +191,9 @@ passes, say nothing and go on.
 2. Scan the brief and decisions.md for secret values. Replace with locations.
 3. Propose rules (`learn` format) from this block's corrected decisions,
    rejected proposals and repeated questions. Save only approved ones.
-4. List decisions in the order made. Add exactly one line, `Scoring failures: N`
-   (N = lines in `docs/ways-of-working/decider.log` since the brief started;
-   0 if the file is missing). Say nothing else about scoring.
+4. List decisions in the order made. Add exactly one line, `Scoring failures: N`,
+   with N taken from the output of `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wow_decider.py" failures --since <brief start>`
+   (it prints only the count). Never open `decider.log` yourself. Say nothing else about scoring.
 5. Append the handover under `## Handover`, 600 words at most, four sections:
    1. Done, with evidence for each Done-when item.
    2. Open questions, each with options and a recommendation.

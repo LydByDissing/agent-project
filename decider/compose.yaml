@@ -1,4 +1,4 @@
-# [origin ref=llm-dsl-2p4rb req=REQ-DECISION-MODEL-010,REQ-DECISION-MODEL-005 c4=sdd_skills/decision_scorer] [intent]Run the decision container the way Intel's guide says: --init, only the B50 render and card nodes, loopback-only port, no secrets in the plugin tree, hardened[/intent] [/origin]
+# [origin ref=llm-dsl-2p4rb,llm-dsl-l4ejk req=REQ-DECISION-MODEL-010,REQ-DECISION-MODEL-005 c4=sdd_skills/decision_scorer] [intent]Run the decision container the way Intel's guide says: --init, only the B50 render and card nodes, loopback-only port, no secrets in the plugin tree, hardened[/intent] [/origin]
 #
 # Start:  docker compose --env-file "$WOW_DECIDER_ENV" -f decider/compose.yaml up -d
 # --env-file is used only to *interpolate* WOW_DECIDER_TOKEN below; the rest of
@@ -30,7 +30,15 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,mode=1777,size=512m
+    volumes:
+      # SYCL JIT cache survives restarts and reboots (cold start ~165 s, warm ~16 s).
+      # Mounted over the tmpfs /tmp; the volume root must be writable by uid 10001
+      # (the Dockerfile creates /tmp/sycl-cache owned by it, which seeds the volume).
+      - sycl-cache:/tmp/sycl-cache
     networks: [decider]
+
+volumes:
+  sycl-cache:
 
 # Dedicated bridge with a fixed name and subnet so the operator's DOCKER-USER
 # egress rule (README, "Block outbound traffic") can match it. Compose cannot

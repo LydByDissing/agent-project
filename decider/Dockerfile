@@ -1,4 +1,4 @@
-# [origin ref=llm-dsl-2p4rb req=REQ-DECISION-MODEL-010,REQ-DECISION-MODEL-005 c4=sdd_skills/decision_scorer] [intent]Bake the pinned decision GGUF into the operator's SYCL llama.cpp image, checked by sha256, and run llama-server as a non-root user[/intent] [/origin]
+# [origin ref=llm-dsl-2p4rb,llm-dsl-l4ejk req=REQ-DECISION-MODEL-010,REQ-DECISION-MODEL-005 c4=sdd_skills/decision_scorer] [intent]Bake the pinned decision GGUF into the operator's SYCL llama.cpp image, checked by sha256, and run llama-server as a non-root user[/intent] [/origin]
 #
 # Build (see README.md; the build copies a 4.5 GB model, so the operator runs it):
 #   docker build -t wow-decider:kev-4b-7c2ebed9 \
@@ -7,6 +7,8 @@
 
 # Local-only image: cannot be pinned by registry digest. README "Verify the base"
 # checks that `docker image inspect` id equals BASE_ID before building.
+# BASE_ID below is only a LABEL recording the expected base: the build does NOT
+# verify it. The check is the README's `docker image inspect` command.
 FROM llama-cpp-sycl:decisions
 
 # Pinned inputs. A mismatch fails the build; nothing is ever downloaded here.
@@ -21,7 +23,9 @@ RUN echo "${MODEL_SHA256}  /models/kev-4b.gguf" | sha256sum -c - \
 
 # Non-root. GPU access comes from supplementary groups (compose group_add:
 # render and video gids of the host), not from this user's own groups.
-RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin decider
+RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin decider \
+ && mkdir -p /tmp/sycl-cache && chown 10001:10001 /tmp/sycl-cache
+# (seeds the named volume mounted at /tmp/sycl-cache by compose.yaml)
 USER 10001
 ENV HOME=/tmp \
     HF_HUB_OFFLINE=1 \

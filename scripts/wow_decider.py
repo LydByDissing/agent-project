@@ -1,8 +1,10 @@
-# [origin ref=llm-dsl-wkvk1,llm-dsl-z1eu7 req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-002,REQ-DECISION-MODEL-003,REQ-DECISION-MODEL-005,REQ-DECISION-MODEL-006,REQ-DECISION-MODEL-008,REQ-DECISION-MODEL-009 c4=sdd_skills/decision_scorer]
+# [origin ref=llm-dsl-wkvk1,llm-dsl-z1eu7,llm-dsl-l4ejk req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-002,REQ-DECISION-MODEL-003,REQ-DECISION-MODEL-005,REQ-DECISION-MODEL-006,REQ-DECISION-MODEL-008,REQ-DECISION-MODEL-009 c4=sdd_skills/decision_scorer]
 #   [intent]Score pending decisions.md entries once per content version with the local SystemOne model over loopback and append hash-chained lines to scores.jsonl, silently and never blocking work.[/intent]
 # [/origin]
 
 import argparse
+import contextlib
+import io
 import fcntl
 import hashlib
 import http.client
@@ -172,7 +174,24 @@ def build_state(tok: str, parts: list) -> str:
 
 def stop_lines(rules: str) -> str:
     z = sections(rules, "##").get("Zones", "")
-    return "\n".join(ln.strip()[:160] for ln in z.splitlines() if "stop" in ln.lower())
+    bullets, cur = [], None
+    for ln in z.splitlines():
+        if ln.lstrip().startswith(("- ", "* ")) and not ln[:1].isspace():
+            cur = [ln.strip()]
+            bullets.append(cur)
+        elif cur is not None and ln.strip() and ln[:1].isspace():
+            cur.append(ln.strip())
+        else:
+            cur = None
+    return "\n".join(" ".join(b) for b in bullets if "stop" in " ".join(b).lower())
+
+
+def failure_count(root: Path, since: str = "") -> int:
+    try:
+        lines = (root / WOW / "decider.log").read_text(errors="replace").splitlines()
+    except OSError:
+        return 0
+    return sum(1 for ln in lines if ln.strip() and ln.split()[0] >= since)
 
 
 def make_state(entry: dict, brief: dict, zones: str, rule: str, limit: int, tok: str, zmin: str = ""):
@@ -757,9 +776,11 @@ def evaluate(root: Path, env=None) -> str:
 def main(argv: list, now: float, env=None) -> int:
     env = {**os.environ, **(env or {})}
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["hook", "score", "evaluate"])
+    ap.add_argument("cmd", choices=["hook", "score", "evaluate", "failures"])
+    ap.add_argument("--since", default="")
     try:
-        a = ap.parse_args(argv)
+        with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            a = ap.parse_args(argv)
     except SystemExit:
         return 0
     root = Path(env.get("CLAUDE_PROJECT_DIR") or os.getcwd())
@@ -768,6 +789,9 @@ def main(argv: list, now: float, env=None) -> int:
             run(root, now, "hook", env)
         except BaseException:
             ...
+        return 0
+    if a.cmd == "failures":
+        print(f"scoring failures: {failure_count(root, a.since)}")
         return 0
     if a.cmd == "evaluate":
         print(evaluate(root, env))

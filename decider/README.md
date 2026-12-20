@@ -1,4 +1,4 @@
-<!-- [origin ref=llm-dsl-2p4rb req=REQ-DECISION-MODEL-010,REQ-DECISION-MODEL-005 c4=sdd_skills/decision_scorer] [intent]Operator runbook: build, verify, start, check and stop the local SYCL decision container; nothing in the plugin starts it[/intent] [/origin] -->
+<!-- [origin ref=llm-dsl-2p4rb,llm-dsl-l4ejk req=REQ-DECISION-MODEL-010,REQ-DECISION-MODEL-005 c4=sdd_skills/decision_scorer] [intent]Operator runbook: build, verify, start, check and stop the local SYCL decision container; nothing in the plugin starts it[/intent] [/origin] -->
 # decider: local llama.cpp SYCL decision container
 
 Serves the decision model (`Kev-4B-Q8_0.gguf`) on the Intel Arc Pro B50 through
@@ -44,11 +44,16 @@ docker build -t wow-decider:kev-4b-7c2ebed9 \
 
 ## 3. Token
 
-Put `WOW_DECIDER_TOKEN=<ASCII token>` in a file **outside the plugin tree**
-(your project's `.env`, or `decider/.env`, which is git-ignored). Compose reads
-it with `--env-file` only to fill in `LLAMA_API_KEY`; the rest of that file is
-not passed to the container. After adding or changing the token, recreate the
-container (step 4).
+The scorer reads `WOW_DECIDER_TOKEN` and `WOW_DECIDER_PORT` (9931 with the
+default compose file) only from its own environment or from the project-root
+`.env`. Put **both** in the operator's environment, or **both** in the
+project-root `.env` (git-ignored). `decider/.env` is never read by the scorer.
+The token must be ASCII.
+
+The container gets the token as `LLAMA_API_KEY`: run compose with
+`--env-file <project .env>` (step 4); only that one value is interpolated, the
+rest of the file is not passed to the container. After adding or changing the
+token, recreate the container (step 4).
 
 ## 4. Start
 
@@ -65,7 +70,7 @@ render=991, video=44 (this host). Override with `DECIDER_RENDER_GID` and
 `DECIDER_VIDEO_GID` if `stat` shows other gids.
 
 ```bash
-export WOW_DECIDER_ENV=/path/to/.env      # holds WOW_DECIDER_TOKEN
+export WOW_DECIDER_ENV=/path/to/.env      # holds WOW_DECIDER_TOKEN and WOW_DECIDER_PORT
 docker compose --env-file "$WOW_DECIDER_ENV" -f decider/compose.yaml up -d
 ```
 
@@ -94,23 +99,33 @@ docker compose -f decider/compose.yaml down      # clean stop in under 1 s
 
 ## 7. Block outbound traffic (THREAT-074)
 
-Compose cannot block egress while publishing a port (an `internal: true`
-network drops the published port too). The model is baked in and
-`HF_HUB_OFFLINE=1` is set, so the server asks for nothing, but to enforce it, add
-this once as root (it is a host firewall change, so the plugin does not do it):
+**Until you apply the rule below, the container has outbound network access.**
+The plugin cannot block it: compose cannot block egress while publishing a port
+(an `internal: true` network drops the published port too), and a host
+firewall change is the operator's. The model is baked in and `HF_HUB_OFFLINE=1`
+is set, so the server asks for nothing, but nothing enforces that. Add this once
+as root:
 
 ```bash
-sudo iptables -I DOCKER-USER -i br-decider ! -o br-decider -m conntrack --ctstate NEW -j DROP
+sudo iptables  -I DOCKER-USER -i br-decider ! -o br-decider -m conntrack --ctstate NEW -j DROP
+sudo ip6tables -I DOCKER-USER -i br-decider ! -o br-decider -m conntrack --ctstate NEW -j DROP
 ```
 
-Verify (must fail with a timeout/refusal, while step 5 still works):
+Verify. This command must print `blocked`; `EGRESS-OPEN` means the rule is not
+working (step 5 must still work):
 
 ```bash
-docker exec wow-decider bash -c 'timeout 5 bash -c "exec 3<>/dev/tcp/1.1.1.1/53"' ; echo "exit=$? (non-zero = blocked)"
+docker exec wow-decider sh -c 'exec 3<>/dev/tcp/1.1.1.1/443' && echo EGRESS-OPEN || echo blocked
 ```
+
+(If the image's `sh` has no `/dev/tcp`, the command also prints `blocked`; then
+check with `curl -m 5 https://1.1.1.1` if curl is in the image.)
+
+Persist the rules, or they are gone after a reboot: install `iptables-persistent`
+(or `netfilter-persistent`) and run `sudo netfilter-persistent save`, then repeat
+the verification after the next reboot.
 
 `br-decider` and `172.29.99.0/24` are fixed in `compose.yaml` for this rule.
-The rule does not survive a reboot unless you persist it (`iptables-persistent`).
 
 Alternative: this llama-server can listen on a unix socket (`--host` accepts a
 path ending in `.sock`), which would allow `network_mode: none`. The scorer

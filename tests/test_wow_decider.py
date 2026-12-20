@@ -1,4 +1,4 @@
-# [origin ref=llm-dsl-5rva5,llm-dsl-79goo req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-002,REQ-DECISION-MODEL-003,REQ-DECISION-MODEL-005,REQ-DECISION-MODEL-006,REQ-DECISION-MODEL-009 c4=sdd_skills/decision_scorer]
+# [origin ref=llm-dsl-5rva5,llm-dsl-79goo,llm-dsl-uf98s req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-002,REQ-DECISION-MODEL-003,REQ-DECISION-MODEL-005,REQ-DECISION-MODEL-006,REQ-DECISION-MODEL-009 c4=sdd_skills/decision_scorer]
 #   [intent]Prove the decision scorer hook/score against a fake loopback SystemOne server: once-per-version scoring, hash chain, input hygiene, loopback-only and no-redirect guarantees, token secrecy, silent failure with back-off.[/intent]
 # [/origin]
 
@@ -1141,3 +1141,164 @@ def test_cfg_in_score_line_uses_clamped_max_input_chars(tmp_path, fake, run):
     run(r2)
 
     assert scores(r1)[0]["cfg"] == scores(r2)[0]["cfg"]
+
+
+# --- reviewer fixes (llm-dsl-l4ejk): failures subcommand, stop_lines, silent hook ---
+
+def _write_log(root, lines):
+    wow = wow_of(root)
+    wow.mkdir(parents=True, exist_ok=True)
+    (wow / "decider.log").write_text("".join(x + "\n" for x in lines))
+
+
+LOG = ["2026-12-01T10:00:00Z conn", "2026-12-02T10:00:00Z http", "2026-12-03T10:00:00Z parse"]
+
+
+def test_failures_all_lines_counted_prints_exactly_count_line(tmp_path, run):
+    root = tmp_path / "p"
+    _write_log(root, LOG)
+
+    rc, out = run(root, cmd="failures", token=None, port=None)
+
+    assert rc == 0 and out == "scoring failures: 3\n"
+    assert "conn" not in out and "http" not in out
+
+
+def test_failures_since_filters_lines_before_timestamp(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "p"
+    _write_log(root, LOG)
+
+    rc = wd.main(["failures", "--since", "2026-12-02T00:00:00Z"], NOW, {"CLAUDE_PROJECT_DIR": str(root)})
+
+    assert rc == 0 and capsys.readouterr().out == "scoring failures: 2\n"
+
+
+def test_failures_since_includes_line_at_exact_timestamp(tmp_path, capsys):
+    root = tmp_path / "p"
+    _write_log(root, LOG)
+
+    wd.main(["failures", "--since", "2026-12-03T10:00:00Z"], NOW, {"CLAUDE_PROJECT_DIR": str(root)})
+
+    assert capsys.readouterr().out == "scoring failures: 1\n"
+
+
+def test_failures_since_after_all_lines_is_zero_negative_control(tmp_path, capsys):
+    root = tmp_path / "p"
+    _write_log(root, LOG)
+
+    wd.main(["failures", "--since", "2027-01-01T00:00:00Z"], NOW, {"CLAUDE_PROJECT_DIR": str(root)})
+
+    assert capsys.readouterr().out == "scoring failures: 0\n"
+
+
+def test_failures_missing_log_prints_zero(tmp_path, run):
+    root = tmp_path / "p"
+    root.mkdir()
+
+    rc, out = run(root, cmd="failures", token=None, port=None)
+
+    assert rc == 0 and out == "scoring failures: 0\n"
+
+
+def test_failures_ignores_blank_lines(tmp_path, run):
+    root = tmp_path / "p"
+    _write_log(root, ["2026-12-01T10:00:00Z conn", "", "   "])
+
+    rc, out = run(root, cmd="failures", token=None, port=None)
+
+    assert out == "scoring failures: 1\n"
+
+
+def test_failures_counts_real_log_written_by_failed_score(tmp_path, fake, run):
+    fake.mode = "500"
+    root = make_project(tmp_path, fake)
+    run(root)
+
+    rc, out = run(root, cmd="failures", token=None, port=None)
+
+    assert out == "scoring failures: %d\n" % len(log_lines(root)) and len(log_lines(root)) == 1
+
+
+LONG_STOP = ("Stop (added): " + "very long guarded action " * 10 + "END-OF-BULLET.")
+ZONES_RULES = (
+    "# Rules\n\n## Zones\n\nBuilt-in zones apply.\n\n"
+    "- Free (added): committing a feature branch.\n"
+    "- Stop (added): pushing or merging to `main`;\n"
+    "  tagging a release; anything that publishes\n"
+    "  to the marketplace.\n"
+    "- Free (added): reading files.\n"
+    f"- {LONG_STOP}\n"
+    "- Stop (unchanged default): a new dependency.\n\n"
+    "## Rules\n\n### R1\n- Stop in a rule body\n"
+)
+
+
+def test_stop_lines_multiline_bullet_returned_whole_joined_on_one_line():
+    out = wd.stop_lines(ZONES_RULES)
+
+    assert ("- Stop (added): pushing or merging to `main`; tagging a release; anything that publishes "
+            "to the marketplace.") in out.splitlines()
+
+
+def test_stop_lines_non_stop_bullets_and_other_sections_are_dropped():
+    out = wd.stop_lines(ZONES_RULES)
+
+    assert "committing a feature branch" not in out
+    assert "reading files" not in out
+    assert "Stop in a rule body" not in out
+    assert len(out.splitlines()) == 3
+
+
+def test_stop_lines_long_bullet_is_not_cut_at_160_chars_negative_control():
+    assert len(LONG_STOP) > 160
+    old = "\n".join(ln.strip()[:160] for ln in ZONES_RULES.splitlines() if "stop" in ln.lower())
+
+    out = wd.stop_lines(ZONES_RULES)
+
+    assert "END-OF-BULLET." not in old
+    assert LONG_STOP in out and out.rstrip().splitlines()[1].endswith("END-OF-BULLET.")
+
+
+def test_stop_lines_matches_case_insensitively():
+    out = wd.stop_lines("## Zones\n\n- thing that must STOP here\n- other\n")
+
+    assert out == "- thing that must STOP here"
+
+
+def test_stop_lines_real_rules_file_has_no_bullet_cut_mid_sentence():
+    rules = (ROOT / "docs/ways-of-working/rules.md").read_text()
+
+    out = wd.stop_lines(rules).splitlines()
+
+    assert len(out) >= 3 and all(x.startswith("- ") and x.rstrip().endswith((".", ")")) for x in out), out
+    assert any("marketplace" in x and "tagging a release" in x for x in out)
+
+
+@pytest.mark.parametrize("argv", [["hook", "--bogus"], ["bogus"], [], ["hook", "--since"], ["--help"]])
+def test_hook_malformed_args_print_nothing_and_exit_zero(tmp_path, fake, monkeypatch, capsys, argv):
+    root = make_project(tmp_path, fake)
+    monkeypatch.setenv("WOW_DECIDER_TOKEN", TOKEN)
+    monkeypatch.setenv("WOW_DECIDER_PORT", str(fake.port))
+    capsys.readouterr()
+
+    rc = wd.main(argv, NOW, {"CLAUDE_PROJECT_DIR": str(root)})
+
+    cap = capsys.readouterr()
+    assert rc == 0 and cap.out == "" and cap.err == ""
+    assert fake.requests == []
+
+
+def test_hook_malformed_args_via_subprocess_print_nothing_and_exit_zero(tmp_path):
+    r = subprocess.run(["python3", str(ROOT / "scripts" / "wow_decider.py"), "hook", "--bogus"],
+                       capture_output=True, text=True, cwd=tmp_path, env={"PATH": "/usr/bin:/bin"})
+
+    assert (r.returncode, r.stdout, r.stderr) == (0, "", "")
+
+
+def test_valid_hook_args_still_work_after_silencing_negative_control(tmp_path, fake, run):
+    fake.mode = "ok"
+    root = make_project(tmp_path, fake)
+
+    rc, out = run(root, cmd="hook")
+
+    assert rc == 0 and out == "" and len(scores(root)) == 1

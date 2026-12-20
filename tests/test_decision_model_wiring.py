@@ -1,4 +1,4 @@
-# [origin ref=llm-dsl-ppdcs req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-004,REQ-DECISION-MODEL-008,REQ-DECISION-MODEL-010 c4=sdd_skills/ways_of_working_skill]
+# [origin ref=llm-dsl-ppdcs,llm-dsl-uf98s req=REQ-DECISION-MODEL-001,REQ-DECISION-MODEL-004,REQ-DECISION-MODEL-008,REQ-DECISION-MODEL-010 c4=sdd_skills/ways_of_working_skill]
 #   [intent]Doc-contract and wiring tests for the decision model phase 1: the async PostToolUse hook entry, the agent-project decider.json, entry ID and Rule used, the hidden-scores wording in the skill, the protected decider/** path, the pinned container recipe and its loopback-only hardened compose file, gitignore of local data, the minor release bump and the README section.[/intent]
 # [/origin]
 
@@ -251,3 +251,125 @@ def test_readme_has_decision_model_section():
     sec = readme.split("## Decision model (phase 1)")[1].split("\n## ")[0]
     for token in ("decider.json", "decider/", "`studio`", "`llama`", "scores.jsonl", "Scoring failures: N", "300 s"):
         assert token in sec, token
+
+
+# --- reviewer fixes (llm-dsl-l4ejk): docs, compose, gitignore ---
+
+def _review_step() -> str:
+    m = re.search(r"^4\. List decisions in the order made.*?(?=^5\. )", SKILL, re.S | re.M)
+    assert m
+    return m.group(0)
+
+
+def test_skill_review_step_uses_failures_command_with_since():
+    step = _review_step()
+
+    assert 'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wow_decider.py" failures --since' in step
+    assert "`Scoring failures: N`" in step
+
+
+def test_skill_review_step_no_longer_counts_log_lines_itself():
+    step = _review_step()
+
+    assert "lines in `docs/ways-of-working/decider.log`" not in step
+    assert "Never open `decider.log` yourself" in step
+
+
+def test_skill_never_read_decider_log_rule_stays_absolute():
+    assert re.search(r"[Nn]ever (read|open)[^.\n]*decider\.log", SKILL.replace("\n", " "))
+    assert "Never open `decider.log` yourself" in SKILL
+
+
+def test_skill_failures_subcommand_is_a_real_scorer_command():
+    r = subprocess.run([sys.executable, str(ROOT / "scripts/wow_decider.py"), "failures"],
+                       capture_output=True, text=True, cwd=ROOT / "tests", env={"PATH": "/usr/bin:/bin", "CLAUDE_PROJECT_DIR": "/nonexistent"})
+
+    assert r.stdout == "scoring failures: 0\n" and r.returncode == 0
+
+
+def _compose() -> dict:
+    return yaml.safe_load((ROOT / "decider/compose.yaml").read_text())
+
+
+def test_compose_mounts_named_volume_at_sycl_cache():
+    c = _compose()
+    svc = next(iter(c["services"].values()))
+
+    mounts = [v for v in svc["volumes"] if str(v).endswith(":/tmp/sycl-cache")]
+    assert len(mounts) == 1
+    name = mounts[0].split(":")[0]
+    assert not name.startswith(("/", ".", "~")) and name in c["volumes"]
+
+
+def test_compose_keeps_read_only_and_tmpfs_tmp_alongside_cache_volume():
+    svc = next(iter(_compose()["services"].values()))
+
+    assert svc["read_only"] is True
+    assert any(str(t).startswith("/tmp") for t in svc["tmpfs"])
+
+
+def test_compose_cache_volume_detects_missing_mount_negative_control():
+    c = copy.deepcopy(_compose())
+    svc = next(iter(c["services"].values()))
+    svc["volumes"] = [v for v in svc.get("volumes", []) if "sycl-cache" not in str(v)]
+
+    assert not [v for v in svc["volumes"] if str(v).endswith(":/tmp/sycl-cache")]
+
+
+def test_dockerfile_seeds_sycl_cache_owned_by_uid_10001():
+    df = (ROOT / "decider/Dockerfile").read_text()
+
+    assert "mkdir -p /tmp/sycl-cache && chown 10001:10001 /tmp/sycl-cache" in df
+
+
+def test_decider_readme_documents_port_variable_and_ascii_token():
+    r = (ROOT / "decider/README.md").read_text()
+
+    assert "WOW_DECIDER_PORT" in r and "WOW_DECIDER_TOKEN" in r
+    assert "must be ASCII" in r
+
+
+def test_decider_readme_egress_has_ip6tables_persistence_and_verify_command():
+    r = (ROOT / "decider/README.md").read_text()
+
+    assert re.search(r"ip6tables -I DOCKER-USER .*-j DROP", r)
+    assert "netfilter-persistent" in r
+    assert "docker exec wow-decider sh -c 'exec 3<>/dev/tcp/1.1.1.1/443' && echo EGRESS-OPEN || echo blocked" in r
+
+
+def test_decider_readme_states_container_has_outbound_until_rule_applied():
+    r = " ".join((ROOT / "decider/README.md").read_text().split()).lower()
+
+    assert re.search(r"until you apply|until the operator applies|has outbound", r)
+
+
+def test_decider_readme_does_not_claim_decider_env_feeds_scorer():
+    r = (ROOT / "decider/README.md").read_text()
+
+    assert "`decider/.env` is never read by the scorer" in r
+    assert "outside the plugin tree" not in r
+
+
+def test_root_readme_token_docs_name_project_env_and_not_decider_env():
+    sec = (ROOT / "README.md").read_text().split("## Decision model (phase 1)")[1].split("\n## ")[0]
+    flat = " ".join(sec.split())
+
+    assert "WOW_DECIDER_TOKEN" in flat and "WOW_DECIDER_PORT" in flat
+    assert "project-root `.env`" in flat
+    assert "decider/.env" not in flat
+
+
+def test_gitignore_lists_state_lock_and_tmp_files():
+    lines = (ROOT / ".gitignore").read_text().splitlines()
+
+    assert "docs/ways-of-working/.decider-state.lock" in lines
+    assert "docs/ways-of-working/.decider-state.tmp" in lines
+    assert "docs/ways-of-working/.decider-state" in lines
+
+
+def test_gitignore_actually_ignores_lock_and_tmp_via_git_check_ignore():
+    r = subprocess.run(["git", "check-ignore", "docs/ways-of-working/.decider-state.lock",
+                        "docs/ways-of-working/.decider-state.tmp", "docs/ways-of-working/decisions.md"],
+                       cwd=ROOT, capture_output=True, text=True)
+
+    assert r.stdout.split() == ["docs/ways-of-working/.decider-state.lock", "docs/ways-of-working/.decider-state.tmp"]

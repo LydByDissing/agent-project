@@ -38,4 +38,6 @@ Thumbs.db
 docs/ways-of-working/scores.jsonl
 docs/ways-of-working/decider.log
 docs/ways-of-working/.decider-state
+docs/ways-of-working/.decider-state.lock
+docs/ways-of-working/.decider-state.tmp
 decider/.env

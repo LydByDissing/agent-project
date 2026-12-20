@@ -57,7 +57,10 @@ with a local model. It never changes what agents do and agents never read the sc
 
 - Opt in with `docs/ways-of-working/decider.json` (backend, host, port, model,
   time budget). Without the file the hook does nothing. The bearer token and
-  port belong in `decider/.env` or the environment, never in git.
+  port (`WOW_DECIDER_TOKEN`, `WOW_DECIDER_PORT`) belong together in the operator's
+  environment or together in the project-root `.env`, never in git. The token
+  must be ASCII. The container gets it as `LLAMA_API_KEY` through
+  `docker compose --env-file <project .env>`.
 - Two backends: `studio` (Unsloth Studio, uses the model loaded there) and
   `llama` (the local llama.cpp SYCL container in `decider/`, Intel Arc, loopback
   only; you build and start it, see `decider/README.md`).
