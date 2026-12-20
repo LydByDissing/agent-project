@@ -957,3 +957,87 @@ Threats
    :links: REQ-DECISION-MODEL-002, REQ-DECISION-MODEL-007, REQ-DECISION-MODEL-009
 
    The skip and back-off paths let the scored agent keep chosen entries unscored (an entry over the size limit is skipped; a future back-off timestamp in hook state), so they drop out of evaluate and bias the phase-2 numbers without trace. Anchor: ``docs/source/specs/features/decision-model.rst:76``. Design review 3 of run d356a05c (F-002).
+
+.. threat:: Agent-editable device label splits evaluation series
+   :id: THREAT-SDD-SKILLS-072
+   :status: noted
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-20T09:23:19Z answer="Note + implement fixes (Recommended)"
+   :stride: T/R
+   :c4_scope: decision_scorer
+   :severity: med
+   :mitigation: Add decider.json to the Edit/Write deny proposals; record a hash of the effective decider.json in each score line; evaluate reports any backend/device_label/model change in the reviewed period; prefer a server-reported device over config.
+   :links: REQ-DECISION-MODEL-005, REQ-DECISION-MODEL-007, REQ-DECISION-MODEL-008, REQ-DECISION-MODEL-009
+
+   For the llama profile the recorded device is the free-text device_label from agent-editable decider.json (not in the deny list); since evaluate groups by (model, device, prompt_version), relabelling can split series below the 30-correction threshold or choose which series counts, weakening THREAT-SDD-SKILLS-062. Anchor: ``docs/source/specs/features/decision-model.rst:151``. Design review 4 of run d356a05c (F-001).
+
+.. threat:: Unverified model file and alias-only model identity
+   :id: THREAT-SDD-SKILLS-073
+   :status: noted
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-20T09:23:19Z answer="Note + implement fixes (Recommended)"
+   :stride: T/R
+   :c4_scope: decision_scorer
+   :severity: med
+   :mitigation: Pin the GGUF sha256 in the Dockerfile and verify at build; expose GGUF hash and image digest (alias or image labels), record them in every score line and group evaluate by them.
+   :links: REQ-DECISION-MODEL-007, REQ-DECISION-MODEL-010
+
+   The GGUF is copied without an integrity check and the recorded model id is only the --alias label, so rebuilding with a different GGUF or base image under the same alias mixes different models into one evaluation series silently. Anchor: ``docs/source/specs/features/decision-model.rst:294``. Design review 4 of run d356a05c (F-002).
+
+.. threat:: Decision container keeps outbound network access
+   :id: THREAT-SDD-SKILLS-074
+   :status: noted
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-20T09:23:19Z answer="Note + implement fixes (Recommended)"
+   :stride: I
+   :c4_scope: decision_scorer
+   :severity: med
+   :mitigation: Block container egress (host firewall rule for its bridge or a no-egress network design), state it in REQ-010 acceptance, and test that an outbound connection from inside the container fails.
+   :links: REQ-DECISION-MODEL-005, REQ-DECISION-MODEL-010
+
+   'Offline' only disables model downloads; with default compose networking the container keeps outbound network access while holding private decision, brief and rule text, so a compromised or changed image could exfiltrate it, breaking REQ-005 for the new profile. Anchor: ``docs/source/specs/features/decision-model.rst:298``. Design review 4 of run d356a05c (F-003).
+
+.. threat:: Container key in a decider/.env outside git-ignore
+   :id: THREAT-SDD-SKILLS-075
+   :status: noted
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-20T09:23:19Z answer="Note + implement fixes (Recommended)"
+   :stride: I
+   :c4_scope: decision_scorer
+   :severity: med
+   :mitigation: Git-ignore decider/.env and fail a publish check if present; pass the key via a compose secret or an env_file outside the plugin tree; extend deny proposals to decider/.env.
+   :links: REQ-DECISION-MODEL-005, REQ-DECISION-MODEL-010
+
+   compose reads .env from its own project directory (the plugin's decider/), so an operator's decider/.env falls outside the git-ignore rules and could be committed or published with the plugin; the key also appears in docker inspect and compose config output, weakening THREAT-SDD-SKILLS-061. Anchor: ``docs/source/specs/features/decision-model.rst:297``. Design review 4 of run d356a05c (F-004).
+
+.. threat:: Context limit lets long entries evade scoring or get truncated
+   :id: THREAT-SDD-SKILLS-076
+   :status: noted
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-20T09:23:19Z answer="Note + implement fixes (Recommended)"
+   :stride: T/D
+   :c4_scope: decision_scorer
+   :severity: med
+   :mitigation: Derive and check max_input_chars against the configured context with a margin at load; treat server-side truncation (prompt tokens at or above n_ctx) as a failure; evaluate counts skipped over-limit entries per series.
+   :links: REQ-DECISION-MODEL-002, REQ-DECISION-MODEL-006, REQ-DECISION-MODEL-010
+
+   With the context cut to 4,096 tokens but max_input_chars set separately, an agent-written entry long enough is skipped as over-limit (scoring evasion), and if the server truncates the prompt instead of rejecting it the delimiters or questions could be lost with no cut recorded. Anchor: ``docs/source/specs/features/decision-model.rst:190``. Design review 4 of run d356a05c (F-005).
+
+.. threat:: Unpinned fallback build and unhardened container
+   :id: THREAT-SDD-SKILLS-077
+   :status: noted
+   :decided_by: operator
+   :run: d356a05c
+   :decisions: run=d356a05c decided_by=operator at=2026-12-20T09:23:19Z answer="Note + implement fixes (Recommended)"
+   :stride: T/E
+   :c4_scope: decision_scorer
+   :severity: low
+   :mitigation: Pin the fallback to a reviewed source commit and base-image digests; run non-root with cap_drop ALL, no-new-privileges and a read-only root filesystem; changes to decider/ digests or Dockerfile need operator review.
+   :links: REQ-DECISION-MODEL-010
+
+   The fallback build uses unpinned local llama.cpp source and unpinned base images, skipping REQ-010's pinning, and no container hardening (user, capabilities, read-only filesystem) is specified despite GPU device access. Anchor: ``docs/source/specs/adrs/adr-007-local-sycl-decision-container.rst:41``. Design review 4 of run d356a05c (F-006).
