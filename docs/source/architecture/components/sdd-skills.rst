@@ -338,7 +338,9 @@ with three subcommands: ``hook`` (called by an async plugin PostToolUse
 hook; silent, always exit 0), ``score`` (catch-up) and ``evaluate``. It
 treats entry, brief and rule text as data; the questions are fixed in code
 and versioned (``prompt_version``). It talks only to a loopback URL from
-``docs/ways-of-working/decider.json`` (ADR-006).
+``docs/ways-of-working/decider.json``: by default the local llama.cpp SYCL
+container on ``127.0.0.1:9931`` (``decider/``, ADR-007), or Unsloth Studio
+(ADR-006).
 
 **Owns**:
 
@@ -346,6 +348,8 @@ and versioned (``prompt_version``). It talks only to a loopback URL from
 - ``docs/ways-of-working/scores.jsonl`` (append-only, git-ignored).
 - ``docs/ways-of-working/decider.log`` (failures, git-ignored).
 - The PostToolUse entry in ``hooks/hooks.json``.
+- ``decider/`` (Dockerfile and compose file for the local decision-model
+  container; the operator builds and starts it).
 
 **Does NOT**:
 

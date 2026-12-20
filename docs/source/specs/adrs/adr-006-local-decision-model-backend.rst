@@ -3,8 +3,11 @@ ADR-006: Local Decision Model via Unsloth Studio's SystemOne HTTP API
 
 .. adr:: Local decision model via Unsloth Studio's SystemOne HTTP API
    :id: ADR-006
-   :status: accepted
+   :status: superseded
    :c4_scope: decision_scorer ways_of_working_skill
+
+   **Superseded** by ADR-007 as the default backend; Studio remains a
+   supported ``studio`` profile.
 
    **Context**: FEAT-DECISION-MODEL scores decision-log entries with a
    locally hosted decision model, from a background hook. The brief named a

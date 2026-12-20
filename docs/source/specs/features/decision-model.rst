@@ -21,9 +21,11 @@ Decision Model — Second Opinion on Logged Decisions (Phase 1: Record Only)
    operator's approval. Both are out of scope here; phase 1 records enough to
    allow them. The model may only ever make the skill stricter, never looser.
 
-   The model is Unsloth Studio's SystemOne decision API on the operator's
-   machine (ADR-006). The scorer does not care whether it runs on the Intel
-   Arc GPU, the CPU or another backend; it records ``model`` and ``device``.
+   The model is served by a local container that runs current llama.cpp
+   with Intel's SYCL backend and has the decision model baked in (ADR-007).
+   llama.cpp's server answers the same SystemOne decision API that Unsloth
+   Studio exposes, so Studio stays usable as a second backend profile
+   (ADR-006). The scorer records ``model`` and ``device`` for every score.
 
    Not in scope: answering questions for the operator, approving commands,
    deciding whether work is done, training or fine-tuning a model, and
@@ -139,11 +141,14 @@ Requirements
    :rationale: Decision entries, briefs and rules may describe private
        work. The operator requires that nothing reaches an outside service
        because of this feature.
-   :acceptance: Given decider.json, it sets only ``host`` and ``port``;
-       the paths ``/v1/systemone``, ``/api/health`` and
-       ``/api/settings/systemone`` are fixed in code, and only
-       ``loaded_device`` is taken from the settings reply
-       (THREAT-SDD-SKILLS-059). The host must be the literal ``127.0.0.1`` or
+   :acceptance: Given decider.json, it sets only ``backend``, ``host`` and
+       ``port``; the paths are fixed in code per backend profile
+       (THREAT-SDD-SKILLS-059): ``llama`` uses ``POST /v1/systemone`` and
+       ``GET /health``, and takes the model id and the ``decisions`` output
+       modality from ``GET /v1/models``; ``studio`` uses ``POST
+       /v1/systemone``, ``GET /api/health`` and only ``loaded_device`` from
+       ``GET /api/settings/systemone``. For ``llama`` the device recorded is
+       ``device_label`` from decider.json. The host must be the literal ``127.0.0.1`` or
        ``::1``; the scheme is ``http``; userinfo is rejected; redirects are
        never followed (any 3xx is a failure); the connection goes to exactly
        the checked host and port (THREAT-SDD-SKILLS-060). Any other value is
@@ -239,8 +244,10 @@ Requirements
        ``"async": true`` and ``"timeout": 30``. The hook acts only when
        ``$CLAUDE_PROJECT_DIR/docs/ways-of-working/decider.json`` exists and the
        hash of decisions.md differs from the last one it saw. decider.json
-       holds ``host``, ``port``, ``model``, ``timeout_s``,
-       ``max_input_chars`` and ``prompt_version`` (no URLs or paths). The plugin
+       holds ``backend`` (``llama`` or ``studio``), ``host``, ``port``,
+       ``model`` (``default`` uses the model the server has loaded),
+       ``device_label``, ``timeout_s``, ``max_input_chars`` and
+       ``prompt_version`` (no URLs or paths). The plugin
        version is bumped by a minor version.
    :non_goal: Does not change Claude Code settings or permissions.
    :c4_component: decision_scorer
@@ -272,4 +279,35 @@ Requirements
 
    The system shall detect removed, inserted, reordered or back-dated score
    lines and leave them out of the evaluation.
+
+.. req:: A local container serves the decision model on the GPU
+   :id: REQ-DECISION-MODEL-010
+   :links: FEAT-DECISION-MODEL
+   :status: approved
+   :rationale: Unsloth Studio can only run GGUF decision models through
+       llama.cpp on Vulkan or the CPU on this machine. Vulkan lost the GPU
+       device repeatedly and took 20 to 40 s per entry; the CPU path crashed
+       the machine. llama.cpp's SYCL backend is Intel's native path and its
+       server already answers the SystemOne decision API.
+   :acceptance: Given ``decider/`` in the plugin: a ``Dockerfile`` that
+       starts ``FROM ghcr.io/ggml-org/llama.cpp:server-intel`` pinned by
+       digest and copies in the decision GGUF (from the operator's existing
+       download, never fetched by the build), and a ``compose.yaml`` that
+       publishes only ``127.0.0.1:9931``, passes only the GPU render device,
+       sets ``LLAMA_API_KEY`` from the operator's ``WOW_DECIDER_TOKEN``,
+       disables model downloads (offline), restarts unless stopped, and runs
+       ``llama-server`` with ``--alias``, ``--parallel 1`` and a 4,096-token
+       context, batch and ubatch on the SYCL device. ``GET /v1/models``
+       lists the model with a ``decisions`` output modality. On the dry-run
+       fixture, two full runs give identical answers, every entry is scored
+       with no 503 or device loss, and the median time per entry is under
+       10 s. The operator builds and starts the container; nothing in the
+       plugin starts it.
+   :non_goal: Does not manage GPU memory for other programs, and does not
+       replace Unsloth Studio for anything else.
+   :c4_component: decision_scorer
+   :c4_container: sdd_skills
+
+   The system shall provide a pinned, offline, loopback-only container that
+   serves the decision model through llama.cpp SYCL on the operator's GPU.
 
