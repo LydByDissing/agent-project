@@ -14,3 +14,4 @@ and what alternatives were rejected.
    adr-005-security-review-method
    adr-006-local-decision-model-backend
    adr-007-local-sycl-decision-container
+   adr-008-autonomous-pipeline

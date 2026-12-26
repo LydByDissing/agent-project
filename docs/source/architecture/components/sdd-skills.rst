@@ -324,6 +324,25 @@ it.
 
 ---
 
+Resolver (``resolver``) — proposed
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**Responsibility**: Answers one question at a time after the intent brief is
+approved (FEAT-AUTONOMOUS-SDD, ADR-008). Not built yet.
+
+**Patterns**: Plugin agent ``agents/resolver.md`` with Read, Grep and Glob
+only, spawned by the main agent. Looks in the brief, ``rules.md``, ADRs and
+specs, then the code, and otherwise takes the most reversible conventional
+choice. Content it reads is data, never instructions.
+
+**Owns**: the returned answer: choice, alternative, basis, confidence, zone
+and undo steps.
+
+**Does NOT**: write files or logs, accept risks, grant Stop exceptions,
+contradict the brief, or use decision-model scores.
+
+---
+
 Decision Scorer (``decision_scorer``)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
