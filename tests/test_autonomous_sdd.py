@@ -144,7 +144,7 @@ def test_resolver_example_has_every_documented_field_and_valid_values():
     ex = json.loads(re.search(r"```json\n(.*?)\n```", t, re.S).group(1))
     assert list(ex) == fields
     assert ex["zone"] in ("free", "decide", "stop") and ex["confidence"] in ("high", "medium", "low")
-    assert ex["basis"] in ("brief", "rule", "doc", "code", "convention")
+    assert ex["basis"] in ("brief", "rule", "doc", "code", "knowledge", "convention")
 
 
 def test_resolver_hands_back_stop_and_security_questions():

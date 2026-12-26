@@ -1,4 +1,4 @@
-<!-- [origin ref=llm-dsl-yms.3,llm-dsl-2zv1.13,llm-dsl-2zv1.17,llm-dsl-c6zb req=REQ-GITHUB-ISSUES-002,REQ-GITHUB-ISSUES-003,REQ-SECURITY-REVIEW-006,REQ-SECURITY-REVIEW-003,REQ-WAYS-OF-WORKING-009,REQ-WAYS-OF-WORKING-010,REQ-WAYS-OF-WORKING-011,REQ-WAYS-OF-WORKING-005,REQ-WAYS-OF-WORKING-014,REQ-WAYS-OF-WORKING-012,REQ-AUTONOMOUS-SDD-001,REQ-AUTONOMOUS-SDD-002,REQ-AUTONOMOUS-SDD-006,REQ-AUTONOMOUS-SDD-009,REQ-AUTONOMOUS-SDD-010 c4=sdd_skills/sdd_orchestrator]
+<!-- [origin ref=llm-dsl-yms.3,llm-dsl-2zv1.13,llm-dsl-2zv1.17,llm-dsl-c6zb req=REQ-GITHUB-ISSUES-002,REQ-GITHUB-ISSUES-003,REQ-SECURITY-REVIEW-006,REQ-SECURITY-REVIEW-003,REQ-WAYS-OF-WORKING-009,REQ-WAYS-OF-WORKING-010,REQ-WAYS-OF-WORKING-011,REQ-WAYS-OF-WORKING-005,REQ-WAYS-OF-WORKING-014,REQ-WAYS-OF-WORKING-012,REQ-AUTONOMOUS-SDD-001,REQ-AUTONOMOUS-SDD-002,REQ-AUTONOMOUS-SDD-006,REQ-AUTONOMOUS-SDD-009,REQ-AUTONOMOUS-SDD-010,REQ-KNOWLEDGE-BANK-001,REQ-KNOWLEDGE-BANK-002,REQ-KNOWLEDGE-BANK-006 c4=sdd_skills/sdd_orchestrator]
   [intent]Entry point for Spec-Driven Development pipeline; orchestrates docs, security-design, plan, implement, arch-review, and security-review phases with support for GitHub issue integration.[/intent]
 [/origin] -->
 
@@ -28,7 +28,7 @@ The operator is asked at these points and no others:
 3. **The closing round**, once. At the least it asks the operator to accept the
    run's security record, which the gate script requires.
 
-Read `skills/rules/RULES.md` before starting.
+Read `skills/rules/RULES.md` and `skills/rules/KNOWLEDGE.md` before starting.
 
 ---
 
@@ -79,7 +79,9 @@ You spawn every sub-agent yourself, because sub-agents cannot spawn others:
 |---|---|---|
 | scout | reads code and answers questions about it | `Explore` |
 | docs author | writes requirements, C4 pages and ADRs | general |
+| topic researcher | answers general questions from the web, cannot read the repo | `agent-project:topic-researcher` |
 | resolver | answers a question instead of the operator | `agent-project:resolver` |
+| advocate | argues one side of a hard question | `agent-project:advocate` |
 | phase reviewer | verdict on docs, plan and arch-review | `agent-project:phase-reviewer` |
 | coder, tester, reviewer | carry out bd tasks | conductor's worker prompt |
 | verifier | checks a finished job independently | conductor's verifier prompt |
@@ -97,9 +99,13 @@ closing round. A question can come from you, from a skill, or as a
 `[question]` in a sub-agent's result.
 
 1. If the brief or `rules.md` plainly answers it, use that answer.
-2. Otherwise spawn `agent-project:resolver` with the question, its options, who
-   asked, and the paths of the brief, `rules.md` and relevant docs. Send
-   independent questions in parallel.
+2. Otherwise look up its topic in the knowledge bank, and research it first if no
+   current page covers it (`${CLAUDE_PLUGIN_ROOT}/skills/rules/KNOWLEDGE.md`).
+   Then spawn `agent-project:resolver` with the question, its options, who
+   asked, and the paths of the brief, `rules.md`, relevant docs and knowledge
+   pages. Send independent questions in parallel.
+   If the answer has `"debate": true`, hold the debate described there and use the
+   answer that follows it.
 3. Act on the returned `zone`:
    - `free`: go on.
    - `decide`: append a `decisions.md` entry now (`Zone: decide`,
@@ -311,13 +317,18 @@ epic started under 2.x) or it is not valid, run this section before anything
 else, whatever the phase.
 
 **Prepare.** Read the docs yourself: architecture pages, related features, ADRs,
-`rules.md`, `decisions.md`. Spawn a scout to report how the affected code works
+`rules.md`, `decisions.md`. Name the topics the feature touches and
+research each one as described in
+`${CLAUDE_PLUGIN_ROOT}/skills/rules/KNOWLEDGE.md`, before the first
+question. That gives you a knowledge page per topic. Spawn a scout to report how the affected code works
 today, what constrains the feature, likely dependencies, and which points are
-open. Do not ask anything the docs or the scout can answer.
+open. Do not ask anything the docs or the scout can answer,
+or that a knowledge page already answers.
 
 **Interview.** Use AskUserQuestion, with related questions grouped and a
 recommended answer for each. Take as many rounds as you need. Let each answer
-shape the next round, and follow up on vague or conflicting ones. Cover every
+shape the next round, and follow up on vague or conflicting ones. If an answer brings
+up a new topic, research it before the next round. Cover every
 topic:
 
 | Topic | Find out |
@@ -382,8 +393,8 @@ check, and nothing here lets an agent grant a Stop exception.
 
 The docs, plan and arch-review phases advance on a verdict instead of an
 operator approval. Spawn `agent-project:phase-reviewer` with the phase, the
-brief, `rules.md`, the files, the skill's checklist, the parked list and the
-exceptions the operator granted. It must not be an agent
+brief, `rules.md`, the files, the skill's checklist, the parked list, the
+knowledge pages and the exceptions the operator granted. It must not be an agent
 that produced any of the work.
 
 - `pass`: advance.
@@ -655,7 +666,9 @@ Everything only the operator can decide is asked here:
 
 1. If only the security record is left, ask just that. If the list is empty, skip
    the round. Never invent a question to fill it.
-2. Show one summary: a table of the items, each with a recommendation and what
+2. Look up or research the topic of each item that needs a decision (KNOWLEDGE.md),
+   so that the options and recommendations are informed. Commit the pages now.
+   Then show one summary: a table of the items, each with a recommendation and what
    happens if it is declined, then the five least certain decisions made for
    the operator. For an item that needs more work, word the option so that the
    answer also covers the result, because there is no second round.

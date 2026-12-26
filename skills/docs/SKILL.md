@@ -49,6 +49,8 @@ has been interviewed and has approved the brief, so do not ask them anything:
   ways-of-working skill). If not, return to sdd.
 - Spawn a scout for the facts the docs need from the code: components, stack,
   interfaces and ownership.
+- Give the docs author the paths of the feature's knowledge pages
+  (`${CLAUDE_PLUGIN_ROOT}/skills/rules/KNOWLEDGE.md`).
 - Spawn a docs author sub-agent for steps 2 to 6. Give it the brief, `rules.md`,
   the scout's report, any new requirements from a reset, and the formats in this
   file. It uses the questions in step 3 as a checklist and answers them from
@@ -77,6 +79,9 @@ The bootstrap script creates:
 - `docs/requirements.txt` — pinned dependency list
 
 No system-level pip installs are needed or used.
+
+Keep any pages in `docs/source/knowledge/`, written before the site existed. Add
+`knowledge/index` to a toctree in `docs/source/index.rst` when that index exists.
 
 If `./docs/source/conf.py` already exists, verify `sphinx_needs` is in
 `extensions`. If not, add it and add the `needs_types` and `needs_fields`
@@ -412,6 +417,9 @@ Questions resolved by agents
 
 **Resolver**: <choice>. Instead of: <alternative>. Basis: <basis> (<refs>).
 Confidence: <level>. Decision: <decisions.md ID, or "Free zone">.
+
+**Debate** (only if it was debated): for <option A>: <strongest point> (<ref>).
+For <option B>: <strongest point> (<ref>). Knowledge pages: <topics>.
 
 [continue for every resolver answer in order; "None" if there were none]
 ```

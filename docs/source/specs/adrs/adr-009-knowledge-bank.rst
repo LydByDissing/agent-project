@@ -4,7 +4,7 @@ ADR-009: Research is kept as topic pages, and web access is split from repo acce
 .. adr:: Research is kept as topic pages, and web access is split from repo access
    :id: ADR-009
    :status: accepted
-   :c4_scope: sdd_orchestrator conductor docs_skill resolver sdd_skills
+   :c4_scope: sdd_orchestrator conductor docs_skill resolver topic_researcher advocate sdd_skills
 
    **Context**: Agents need topic knowledge to ask good questions and solve
    problems. The scout's report is thrown away, and nothing looks outside the

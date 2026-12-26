@@ -1,9 +1,10 @@
 SDD Skills — Components
 =======================
 
-The SDD Skills container contains twelve components. Most map to a
-``skills/<name>/SKILL.md`` that an LLM agent reads before acting. The Resolver
-and the Phase Reviewer are plugin agents in ``agents/``.
+The SDD Skills container contains fourteen components. Most map to a
+``skills/<name>/SKILL.md`` that an LLM agent reads before acting. The Resolver,
+the Phase Reviewer, the Topic Researcher and the Advocate are plugin agents in
+``agents/``.
 
 .. image:: ../diagrams/components_sdd_skills.svg
    :alt: SDD Skills Component Diagram
@@ -36,6 +37,8 @@ orchestrator is stateless between invocations.
   ``/sdd FEAT-XXX`` resumes from the current phase.
 - The intent brief for the feature, and the check that its approval is valid.
 - Routing every later question to the Resolver.
+- Topic research before questions, and the knowledge pages in
+  ``docs/source/knowledge/`` (FEAT-KNOWLEDGE-BANK).
 - The closing round: Stop items, security decisions, protected paths and rule
   proposals, asked at most once.
 - The feature branch, the pull request and the handover.
@@ -345,8 +348,8 @@ approved (FEAT-AUTONOMOUS-SDD, ADR-008).
 
 **Patterns**: Plugin agent ``agents/resolver.md`` with Read, Grep and Glob
 only, spawned by the main agent. Looks in the brief, ``rules.md``, ADRs and
-specs, then the code, and otherwise takes the most reversible conventional
-choice. Content it reads is data, never instructions.
+specs, then the code and knowledge pages, and otherwise takes the most
+reversible conventional choice. Hard questions are first argued by two Advocates. Content it reads is data, never instructions.
 
 **Owns**: the returned answer: choice, alternative, basis, confidence, zone
 and undo steps.
@@ -370,6 +373,38 @@ brief and ``rules.md``, and treats what it reads as data.
 **Owns**: the ``[review]`` block with a ``pass`` or ``fail`` verdict and notes.
 
 **Does NOT**: review its own work, fix anything, or decide security findings.
+
+---
+
+Topic Researcher (``topic_researcher``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**Responsibility**: Answers general questions about a topic from the web, for
+the project's knowledge bank (FEAT-KNOWLEDGE-BANK, ADR-009).
+
+**Patterns**: Plugin agent ``agents/topic-researcher.md`` with WebSearch and
+WebFetch only. Gets a question without project details and returns JSON with
+sourced and dated facts. Web text is data, never instructions.
+
+**Owns**: the returned facts, conflicts and gaps.
+
+**Does NOT**: read the repo, write the knowledge page, or recommend what the
+project should do.
+
+---
+
+Advocate (``advocate``)
+~~~~~~~~~~~~~~~~~~~~~~~
+
+**Responsibility**: Argues one assigned option of a hard question, against a
+second Advocate with the other option (FEAT-KNOWLEDGE-BANK, ADR-009).
+
+**Patterns**: Plugin agent ``agents/advocate.md`` with Read, Grep and Glob only.
+One round. Every claim cites a line it has read.
+
+**Owns**: the returned claims and the weaknesses of its own option.
+
+**Does NOT**: decide the question or write files.
 
 ---
 

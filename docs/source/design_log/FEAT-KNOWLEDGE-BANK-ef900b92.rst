@@ -4,7 +4,7 @@ FEAT-KNOWLEDGE-BANK Design Session — run ef900b92
 :Date: 2026-12-26
 :Feature: FEAT-KNOWLEDGE-BANK
 :Run: ef900b92
-:c4_elements: sdd_orchestrator conductor docs_skill resolver sdd_skills
+:c4_elements: sdd_orchestrator conductor docs_skill resolver topic_researcher advocate sdd_skills
 :Requirements: FEAT-KNOWLEDGE-BANK REQ-KNOWLEDGE-BANK-001 REQ-KNOWLEDGE-BANK-002 REQ-KNOWLEDGE-BANK-003 REQ-KNOWLEDGE-BANK-004 REQ-KNOWLEDGE-BANK-005 REQ-KNOWLEDGE-BANK-006 REQ-KNOWLEDGE-BANK-007 ADR-009
 
 Interview Transcript

@@ -56,6 +56,8 @@ passed while production migrations failed — we test against real data stores.
 | phase-reviewer | opus | none (agent `phase-reviewer`; replaces an operator approval) |
 | verifier | sonnet | opus: security fixes, data migration |
 | scout | sonnet | none |
+| topic-researcher | sonnet | none (agent `topic-researcher`; web tools only) |
+| advocate | sonnet | none (agent `advocate`; argues one side, the resolver decides) |
 | docs author | sonnet | opus: first C4 model of a project, new container |
 
 Model is encoded in the `[exec]` block `[job model=...]`. Conductor reads and applies it;
@@ -399,7 +401,8 @@ requirements with dated amendments recording what was tried and rejected, ADRs w
 alternatives, reference docs of external findings, a design log of measurements, frozen policy
 files, and bd issues with full `[why]` blocks.
 
-**Search those before a web search or a question to the user.** Re-deriving an answer that is
+**Search those before a web search or a question to the user.** Topic pages in
+`docs/source/knowledge/` are part of that record (procedure: `skills/rules/KNOWLEDGE.md`). Re-deriving an answer that is
 already written down wastes effort and can reach a *different* answer than the record, which leaves
 the project holding two contradicting truths. Observed both ways in one feature: an instrument was
 catalogued because a probe happened to verify it, while the frozen policy file **explicitly rejected

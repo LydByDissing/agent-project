@@ -16,6 +16,8 @@ Container_Boundary(skills, "SDD Skills") {
     Component(arch_review, "Arch-Review", "arch-review/SKILL.md", "REQ coverage check. C4 boundary\nvalidation. ADR compliance. Test\nquality sensors. Reviewer verdict.")
     Component(resolver, "Resolver", "agents/resolver.md", "Answers questions after the brief\nis approved. Read-only. Opus.")
     Component(phase_reviewer, "Phase Reviewer", "agents/phase-reviewer.md", "Verdict on docs, plan and\narch-review. Read-only. Opus.")
+    Component(topic_researcher, "Topic Researcher", "agents/topic-researcher.md", "Sourced facts from the web.\nNo repo access. Sonnet.")
+    Component(advocate, "Advocate", "agents/advocate.md", "Argues one side of a hard\nquestion. Read-only. Sonnet.")
 }
 
 ContainerDb(beads_db, "Beads DB", "SQLite/Dolt", "")
@@ -23,6 +25,7 @@ Container(docs_site, "Sphinx Docs", "RST + HTML", "")
 System_Ext(github, "GitHub", "")
 ContainerDb(project_wow, "Project ways-of-working", "Markdown in docs/ways-of-working/", "")
 System_Ext(claude, "Claude API", "")
+System_Ext(web, "Public web", "")
 
 Rel(orch, gh_bridge, "fetch issue context\npost progress updates", "on phase transitions")
 Rel(orch, docs_skill, "invoke docs phase", "")
@@ -34,6 +37,10 @@ Rel(sec_review, docs_site, "write threat model +\naccepted risks (RST)", "file I
 Rel(sec_review, beads_db, "[security] result on epic;\nfix issues", "bd CLI")
 Rel(orch, resolver, "questions after the brief", "Agent tool")
 Rel(orch, phase_reviewer, "docs, plan and arch-review\nfor a verdict", "Agent tool")
+Rel(orch, topic_researcher, "general questions", "Agent tool")
+Rel(orch, advocate, "one option of a\nhard question", "Agent tool")
+Rel(orch, docs_site, "knowledge pages", "file I/O")
+Rel(topic_researcher, web, "search and read", "HTTPS")
 Rel(resolver, project_wow, "reads brief and rules", "Read")
 Rel(orch, beads_db, "create epic, track phase label", "bd CLI")
 Rel(docs_skill, docs_site, "write RST, build HTML", "file I/O + make html")
