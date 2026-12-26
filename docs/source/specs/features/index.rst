@@ -13,3 +13,4 @@ Features
    decision-model
    autonomous-sdd
    knowledge-bank
+   new-projects

@@ -1,0 +1,44 @@
+# /sdd works in new projects and on Windows (3.2.0)
+
+## Goal
+`/sdd` can be started in an empty project and get through its docs, plan and security checks, on Linux, macOS and Windows.
+
+## Why
+In a fresh project the plugin's own docs site cannot hold threat records, and several steps assume files or settings that nothing creates. On Windows the plugin does not start Python, and the design security check always fails.
+
+## Done when
+- [ ] A new docs site holds threat and risk records, has the security and knowledge pages, and builds without warnings. The example ADR no longer applies to every feature.
+- [ ] In a project with an older docs site or missing setup, `/sdd` lists everything it would add and asks once. After a yes it adds only what is missing, never overwrites text, and commits it on its own.
+- [ ] `sdd`, `docs` and `conductor` show up with their descriptions, and a test keeps every skill header on line 1.
+- [ ] Hooks, scripts and the commands in the skills find Python on all three systems.
+- [ ] The design security check and the approval checks give the same result with Windows and Linux line endings. Existing Linux records stay valid.
+- [ ] Skills find the plugin's own files from any project, take the project's real default branch, and work with `bd` 0.49 and newer.
+- [ ] A fresh throwaway project on this machine goes through setup, docs build, threat records and both security checks with the real scripts. An automated test repeats it.
+- [ ] The full suite is run and its counts are quoted. Version is 3.2.0.
+
+## Not in scope
+- A full live `/sdd` run where agents build a feature.
+- Upgrading or installing `bd`, Python, Java or `gh`. `/sdd` says what is missing.
+- The Learn App and decision model themselves on Windows, beyond not failing with errors.
+- The "gate script unverified" notice that shows in other projects.
+- Merging, tagging or publishing.
+
+## When in doubt
+Prefer adding a missing piece over changing an existing one, one code path for all systems over separate ones, and a clear message over a silent fallback. Never make the security check accept more than it does today, apart from line endings.
+
+## Assumptions
+- Windows support means native Windows with Git for Windows, which provides the shell.
+- Line endings are ignored when files are fingerprinted, so a change that only swaps line endings is not noticed.
+- `docs/ways-of-working/rules.md` joins the default protected files, as it already is in this repo.
+- If the CodeGraph server cannot be started on Windows without a new dependency, it stays off there with a clear message.
+- The run is tracked in a separate `bd` database outside the repo, because the repo's own cannot be read by the `bd` version here.
+- You allowed one dependency change, in your answer: "Yes, both places (Recommended)": the minimum sphinx-needs version goes to 7.0 in the template and in `docs/requirements.txt`.
+- Feature: FEAT-NEW-PROJECTS
+- Base: 20fd3d673f1aa3f35635040b6f3b5866f2f6f5df
+- Approval covers the draft spec and ADR-010, and the edits they describe to `skills/**`, `agents/**`, `hooks/**`, `mcp-servers.json`, `.claude-plugin/plugin.json`, `scripts/security_gate.py`, `scripts/security_gate_lib.py`, their tests and `docs/requirements.txt`. It also covers pushing the feature branch and opening the PR.
+
+Budget: 8 hours or 3 resets, whichever comes first
+
+## Open questions
+
+## Handover

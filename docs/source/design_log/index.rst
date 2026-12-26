@@ -33,3 +33,4 @@ context. It exists so the rationale behind decisions is never lost.
    FEAT-DECISION-MODEL-d356a05c-reset3
    FEAT-AUTONOMOUS-SDD-7be41c09
    FEAT-KNOWLEDGE-BANK-ef900b92
+   FEAT-NEW-PROJECTS-956e3267
