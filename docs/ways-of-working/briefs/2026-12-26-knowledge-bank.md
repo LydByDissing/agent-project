@@ -40,5 +40,30 @@ Budget: 8 hours or 3 resets, whichever comes first
 Approved: 2026-12-26 by operator, sha256=5cf864449e45e4df9d157b21e7b3b8bf3f37ecd865a730eb54546505059eebaa, answer="approve the brief and spec, start building"
 
 ## Open questions
+- Q1: `/sdd` cannot finish in a project whose docs site was created by the plugin: the bootstrap template has no threat or risk types, nothing creates the security pages, and `.gitignore` lacks `docs/.venv/`, `docs/_build/` and `.sdd/`. This is older than this feature and outside this brief. Options: (a) fix it next as 3.1.1, (b) leave it. Recommend (a).
+- Q2: the live dry run, bd epic and security review need the Linux setup, as for 3.0.0.
 
 ## Handover
+### Handover 2026-12-26
+Log integrity: ok (decisions.md only grew).
+
+1. Done
+   - Research before the interview, before work and before the closing round; one page per topic; reuse and age rules: `skills/rules/KNOWLEDGE.md`, used by sdd, conductor, plan and docs. Tests in `tests/test_knowledge_bank.py`.
+   - Web agent with WebSearch and WebFetch only: tool list test.
+   - Page check for markup and secrets: run for real in a separate project by the tests, with a planted key and file includes.
+   - Debate of hard questions: text tests only.
+   - First page, `safe-web-research`, from a live trial of the researcher prompt in a general agent. The docs site builds with it.
+   - Full suite on Windows at b6b5843: 1066 passed, 57 failed, 6 test files not importable, 1 skipped, 1 xfailed. The same 57 fail on untouched main on this machine.
+   - Version 3.1.0.
+2. Open questions
+   - Q1 and Q2 above.
+3. Decisions made for you (least certain first)
+   - decisions.md 2026-12-26-08 (medium): the first resolver asks for the debate and a new one decides.
+   - 2026-12-26-09 (medium): researcher and advocates run on sonnet.
+   - 06, 07 (high).
+   - After approval: security findings are never searched on the web or written on a page (note in REQ-KNOWLEDGE-BANK-001).
+4. Not done
+   - A live `/sdd` run. An independent agent walked it on paper and found 9 problems. All were fixed and checked again by reading.
+   - Security reviews, bd epic, and marking the requirements implemented.
+5. Also fixed
+   - Security commands in `skills/security-review` and `skills/sdd` checked the plugin's own files instead of the project's when used in another project. This was in 3.0.0 and earlier.
