@@ -56,7 +56,9 @@ Log integrity: ok (decisions.md only grew).
    - Version 3.2.0.
 2. Open questions
    - Q1: Claude can now start `/sdd`, docs and conductor by itself, because it can read their headers. Is that wanted for `/sdd`? To stop it, add `disable-model-invocation: true` to the header in `skills/sdd/SKILL.md`.
+     Answer (operator, 2026-12-26): "yes, claude are allowed to trigger the plugin".
    - Q2: `docs/source/conf.py` in this repo looks for `security/` in warnings, which misses Windows paths, so security warnings do not fail the build on Windows. The file was not in the approved list. May it be fixed?
+     Answer (operator, 2026-12-26): "please fix the conf.py error". Fixed, with the same check as in the site template.
 3. Decisions made for you (least certain first)
    - decisions.md 2026-12-26-10 (medium): the code index server is started through git.
    - 2026-12-26-12 (medium): the header change behind Q1.
