@@ -24,7 +24,8 @@ Elements
    * - Developer
      - Person
      - Authors feature intent in GitHub Issues; invokes ``/sdd #N`` to start
-       the pipeline; approves three gates (docs, plan, arch-review).
+       the pipeline; answers one interview, approves the intent
+       brief, and settles what is left in one closing round.
    * - agent-project (SDD Plugin)
      - System
      - Runs the SDD pipeline inside Claude Code. Reads GitHub for intent,
@@ -59,8 +60,9 @@ Key Relationships
 - Beads holds all pipeline state. The bd epic's ``phase=`` label is the
   single source of truth for where the pipeline is.
 - The docs skill writes RST files and builds Sphinx to verify them. The
-  Sphinx docs site is the artifact the user approves at the first gate.
-- On plan approval and on pipeline completion, the plugin posts comments to
+  Sphinx docs site documents each feature, including the questions agents
+  settled.
+- When the plan passes review and on pipeline completion, the plugin posts comments to
   and (on done) closes the originating GitHub issue.
 
 Constraints

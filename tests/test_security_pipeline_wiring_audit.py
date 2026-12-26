@@ -365,13 +365,12 @@ def test_neg_plan_missing_no_inherit_detected():
 
 # ---- README / plugin ----
 
-def test_readme_two_pauses_and_exact_pipeline():
+def test_readme_operator_owns_risk_and_exact_pipeline():
     t = rd("README.md")
     pipe = "docs → security-design → plan → implement → arch-review → security-review → done"
     assert t.count(pipe) >= 1
-    assert re.search(r"two\s+security-review pauses", t) or re.search(r"two\s+operator\s+pauses", t)
     sec = sect(t, "Security review", 2)
-    assert re.search(r"two\s+operator\s+pauses", sec)
+    assert re.search(r"Only you can accept a risk.*closing round", sec, re.S)
     assert "`security-design`" in sec and "`security-review`" in sec
 
 

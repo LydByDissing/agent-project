@@ -33,7 +33,8 @@ Every feature MUST have tests. No exceptions.
 | CLI / script | End-to-end | pytest |
 | UI component | Component tests | per project ADR |
 
-**Framework selection**: ask the user once per project. Record the decision in
+**Framework selection**: decided once per project, by the approved rules, the brief or the
+resolver (a new dependency is a Stop item). Record the decision in
 `docs/source/specs/adrs/` as an ADR before any test work begins. Do not ask again once
 an ADR exists for testing.
 
@@ -51,6 +52,11 @@ passed while production migrations failed — we test against real data stores.
 | tester | haiku | sonnet: if test coverage is inadequate in practice |
 | arch-review | sonnet | opus: major architectural decisions, compliance-sensitive changes |
 | security | opus | none (analysis agent `security-analyst`; fixed at opus) |
+| resolver | opus | none (agent `resolver`; answers in the operator's place) |
+| phase-reviewer | opus | none (agent `phase-reviewer`; replaces an operator approval) |
+| verifier | sonnet | opus: security fixes, data migration |
+| scout | sonnet | none |
+| docs author | sonnet | opus: first C4 model of a project, new container |
 
 Model is encoded in the `[exec]` block `[job model=...]`. Conductor reads and applies it;
 no heuristics in the executor.
@@ -281,6 +287,7 @@ tasks depend on. Prefactor tasks appear first in exec block ordering.
 [verdict approve|request-changes|block]
 [note sev=crit|major|minor|info at=<file>:<line>]<text>[/note]
 [new-req]<description of newly discovered requirement>[/new-req]
+[question]<question the worker cannot go on without, with its options>[/question]
 [stop]<Stop-zone need the worker did not act on>[/stop]
 [/result]
 ```
@@ -412,7 +419,7 @@ Chain them, or isolate them properly.
 **Isolated worktrees are the way to parallelise a single module**, and they have preconditions:
 
 - **Commit first.** A worktree branches from a commit, so uncommitted work is invisible to every
-  sibling. Ask before committing if the repo profile is conservative.
+  sibling. Committing on the feature branch needs no question in a `/sdd` run.
 - **Serialise the builds with a shared lock** (`flock` on one lockfile) even though the coding runs
   in parallel. The thinking is the slow part; the build is minutes.
 - **RAM, not disk, is usually the limit** once the test tier starts containers. Count it: *n* ×

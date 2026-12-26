@@ -98,23 +98,22 @@ def test_sdd_zones_section_defines_free_decide_and_stop_behaviour():
     assert has(z, r"\*\*Stop\*\*.*do not act", r"Zone: stop", r"Status: open", r"Reviewed: pending", r"bd update \$EPIC_ID --append-notes")
 
 
-def test_sdd_zones_gates_list_open_stop_entries_and_integrity_check():
-    z = sect(rd("skills", "sdd", "SKILL.md"), "Zones between gates")
-    assert has(z, r"Every gate", r"docs approval", r"plan confirmation", r"arch-review approval", r"security operator pause")
-    assert has(z, r"open .Zone: stop. entries", r"integrity check")
+def test_sdd_closing_round_lists_open_stop_entries_and_integrity_check():
+    assert has(sect(rd("skills", "sdd", "SKILL.md"), "Closing round"), r"open .Zone: stop. entries", r"integrity failure, listed first")
+    assert has(sect(rd("skills", "sdd", "SKILL.md"), "Zones between gates"), r"integrity check.*before the closing round")
 
 
-def test_sdd_zones_do_not_relax_existing_gates():
-    z = sect(rd("skills", "sdd", "SKILL.md"), "Zones between gates")
-    assert "Nothing here relaxes any existing gate" in z
+def test_sdd_zones_keep_security_check_and_operator_only_exceptions():
+    z = flat(sect(rd("skills", "sdd", "SKILL.md"), "Zones between gates"))
+    assert "Nothing here relaxes the security gate check, and nothing here lets an agent grant a Stop exception" in z
 
 
 # ---- sdd: arch-review rule proposals ----
 
-def test_sdd_arch_review_gate_proposes_rules_and_reapproves_rules_md():
-    a = sect(rd("skills", "sdd", "SKILL.md"), "Phase: arch-review")
-    assert has(a, r"propose rules", r"`learn` mode", r"corrections", r"rejections", r"repeated questions")
-    assert has(a, r"only the rules\s+the operator approves", r"re-approve `rules\.md`", r"Approved:")
+def test_sdd_collects_rule_proposals_and_saves_only_approved_ones():
+    t = rd("skills", "sdd", "SKILL.md")
+    assert has(sect(t, "Phase: arch-review"), r"rule proposals", r"`learn` mode", r"corrections", r"repeated questions", r"Never write a\s+proposal to `rules\.md` before the operator approves")
+    assert has(sect(t, "Closing round"), r"proposed rules", r"Approved rules go into `rules\.md`", r"re-approved")
 
 
 # ---- conductor ----
@@ -195,10 +194,6 @@ def test_security_review_redact_check_paths_include_ways_of_working():
 def test_sdd_guardrails_check_runs_on_every_resume_and_shows_diff():
     t = rd("skills", "sdd", "SKILL.md")
     assert has(t, r"Guardrails check\*\* \(before the docs phase, and on every resume", r"show the diff since the last\s+approval", r"base=` commit")
-
-
-def test_sdd_proposes_rules_at_any_gate_with_a_correction():
-    assert has(rd("skills", "sdd", "SKILL.md"), r"at any gate where the operator corrected\s+a choice, also propose rules")
 
 
 def test_wow_review_proposes_rules_and_exception_is_never_created_agreed():

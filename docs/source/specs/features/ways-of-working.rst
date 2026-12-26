@@ -98,6 +98,9 @@ Requirements
    asked about, and wait for approval. The approval is the one planned stop.
    It shall create an empty ``decisions.md`` if the project has none.
 
+   **Amended by FEAT-AUTONOMOUS-SDD (3.0.0)**: ``/sdd`` writes its brief in the same format,
+   after a longer interview of several rounds (REQ-AUTONOMOUS-SDD-001).
+
 .. req:: work mode runs the approved brief without reversible questions
    :id: REQ-WAYS-OF-WORKING-003
    :links: FEAT-WAYS-OF-WORKING
@@ -313,6 +316,12 @@ Requirements
    The SDD orchestrator shall read the project's ``rules.md`` at Setup and
    apply its zones to every choice the pipeline makes between gates.
 
+   **Amended by FEAT-AUTONOMOUS-SDD (3.0.0)**: the zones apply from the moment the brief is
+   approved. Stop-zone needs are parked and shown in the closing round
+   (REQ-AUTONOMOUS-SDD-009). The docs, plan and arch-review gates are now
+   verdicts of an independent reviewer (REQ-AUTONOMOUS-SDD-007). The security
+   gate check stays.
+
 .. req:: Guardrails grow from what each run discovers
    :id: REQ-WAYS-OF-WORKING-011
    :links: FEAT-WAYS-OF-WORKING
@@ -336,6 +345,9 @@ Requirements
 
    The system shall propose new project rules from what a run discovers, at
    gates the operator already attends, and save only the approved ones.
+
+   **Amended by FEAT-AUTONOMOUS-SDD (3.0.0)**: in ``/sdd``, rule proposals are shown in the
+   closing round.
 
 .. req:: Approvals are bound to content and made by the operator
    :id: REQ-WAYS-OF-WORKING-012
@@ -441,3 +453,5 @@ Requirements
    The system shall act in the Stop zone only under an exception the
    operator granted in their own words.
 
+   **Amended by FEAT-AUTONOMOUS-SDD (3.0.0)**: a verbatim operator quote in the
+   approved brief is also an exception, as far as the quote goes.

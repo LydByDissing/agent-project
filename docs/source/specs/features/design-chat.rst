@@ -38,6 +38,11 @@ Requirements
    The transcript must include every agent question and every user answer in
    chronological order.
 
+   **Amended by FEAT-AUTONOMOUS-SDD (3.0.0)**: the transcript is the ``/sdd`` interview and the
+   brief approval. A second section, "Questions resolved by agents", holds the
+   resolver's answers and grows until the final security review record
+   (REQ-AUTONOMOUS-SDD-005).
+
 .. req:: Transcript tagged with C4 element IDs and requirement IDs
    :id: REQ-DESIGN-CHAT-002
    :links: FEAT-DESIGN-CHAT

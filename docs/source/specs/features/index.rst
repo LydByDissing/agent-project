@@ -11,3 +11,4 @@ Features
    security-review
    ways-of-working
    decision-model
+   autonomous-sdd

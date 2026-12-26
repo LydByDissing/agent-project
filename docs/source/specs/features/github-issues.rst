@@ -110,6 +110,9 @@ Requirements
    the bd epic ID. If a ``## SDD Spec`` section already exists it is
    replaced in place.
 
+   **Amended by FEAT-AUTONOMOUS-SDD (3.0.0)**: the docs count as approved when they pass
+   review (REQ-AUTONOMOUS-SDD-007).
+
 .. req:: GitHub comment posted on plan approval
    :id: REQ-GITHUB-ISSUES-005
    :links: FEAT-GITHUB-ISSUES
@@ -129,6 +132,9 @@ Requirements
    The system shall post a comment on the GitHub issue when the plan gate
    is approved, summarising the bd epic ID, run ID, and the list of tasks
    (title + role) that will be executed.
+
+   **Amended by FEAT-AUTONOMOUS-SDD (3.0.0)**: the plan counts as approved when it passes
+   review (REQ-AUTONOMOUS-SDD-007).
 
 .. req:: GitHub issue closed on pipeline done
    :id: REQ-GITHUB-ISSUES-006

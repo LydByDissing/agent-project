@@ -226,3 +226,68 @@ Append-only. Only the Reviewed: and Status: fields of an entry change.
 - Rule used: Vendor guide and known-good setup first
 - Reviewed: agreed ("The iptables stuff is the wrong way around this. Use docker network and exposed ports instead. Can be handled fully by docker compose")
 - Brief: llm-dsl-cwpg1
+
+### 2026-12-26 The closing round always confirms the security record
+- ID: 2026-12-26-01
+- Chose: a finished /sdd run always ends with at least one operator question: accepting the security record (docs/source/security/**)
+- Instead of: exempting append-only security docs from the protected set, which would allow a run with no closing question
+- Why: the post gate requires it, and the brief says never to trade away the security record
+- Confidence: medium
+- To undo: exempt append-only additions in security_gate_lib.py and change REQ-AUTONOMOUS-SDD-009
+- Zone: decide
+- Decided by: main
+- Rule used: none
+- Reviewed: pending
+- Brief: docs/ways-of-working/briefs/2026-12-26-autonomous-sdd.md
+
+### 2026-12-26 Threats added as resolved need an operator decision
+- ID: 2026-12-26-02
+- Chose: the append-only check rejects any threat added as noted, accepted or mitigated without an operator decision, also when it supersedes another
+- Instead of: leaving the gap, where only a change of an existing status was checked
+- Why: REQ-AUTONOMOUS-SDD-008; an unattended agent could otherwise accept a risk by adding it as accepted
+- Confidence: high
+- To undo: remove the 'added as' check in append_only_errs
+- Zone: decide
+- Decided by: main
+- Rule used: none
+- Reviewed: pending
+- Brief: docs/ways-of-working/briefs/2026-12-26-autonomous-sdd.md
+
+### 2026-12-26 Phase order kept, interview and closing round fitted in
+- ID: 2026-12-26-03
+- Chose: the interview runs before phase=docs and the closing round inside phase=security-review
+- Instead of: new interview and closing phases with their own labels
+- Why: the gate script and the phase tests keep working unchanged
+- Confidence: high
+- To undo: add the two phases to the state machine in skills/sdd/SKILL.md
+- Zone: decide
+- Decided by: main
+- Rule used: none
+- Reviewed: pending
+- Brief: docs/ways-of-working/briefs/2026-12-26-autonomous-sdd.md
+
+### 2026-12-26 Resolver and phase reviewer run on opus
+- ID: 2026-12-26-04
+- Chose: opus for both judging agents, sonnet for scouts, verifiers and the docs author
+- Instead of: sonnet everywhere
+- Why: they stand in for the operator, so a wrong answer is expensive
+- Confidence: medium
+- To undo: change model: in agents/resolver.md and agents/phase-reviewer.md, and the RULES.md table
+- Zone: decide
+- Decided by: main
+- Rule used: none
+- Reviewed: pending
+- Brief: docs/ways-of-working/briefs/2026-12-26-autonomous-sdd.md
+
+### 2026-12-26 Older gate bugs fixed along the way
+- ID: 2026-12-26-05
+- Chose: plan uses the epic's run id and finds components on container pages; the design gate works without a skills/ folder
+- Instead of: separate issues for later
+- Why: without them an unattended run stops at plan or fails the design gate
+- Confidence: high
+- To undo: revert the matching hunks in skills/plan/SKILL.md and tree_hash_at
+- Zone: decide
+- Decided by: main
+- Rule used: none
+- Reviewed: pending
+- Brief: docs/ways-of-working/briefs/2026-12-26-autonomous-sdd.md

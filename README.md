@@ -6,18 +6,38 @@ tested code without the user having to manage the steps.
 
 ## How it works
 
-The user writes (or the `docs` skill helps write) a specification. Everything
-downstream is driven by that spec: planning, implementation, testing, and
-architecture review are all autonomous. The user touches three gates and two security-review pauses:
+You describe a feature. `/sdd` interviews you until it understands the intent,
+writes a one-page brief, and asks you to approve it. After that, agents write the
+specification, plan, implement, test and review, and settle the questions that
+come up. You are asked once more at the end, for what only you can decide.
 
 ```
 docs → security-design → plan → implement → arch-review → security-review → done
 
-docs ──[approve docs]──► security-design ──[operator gate]──► plan ──[approve plan]──►
-  implement ──► arch-review ──[approve]──► security-review ──[operator gate]──► done
- ▲                                                                  │
- └──────── new requirement discovered (any phase resets here) ──────┘
+guardrails ──► interview ──[you approve the brief]──► docs ──► … ──► security-review
+ (once per project)                                    ▲                  │
+                                                       │        [one closing round]       
+        new requirement discovered (any phase) ────────┘                  ▼
+                                                                done ──► pull request
 ```
+
+| You | Agents |
+|---|---|
+| approve the project's rules once | work within those rules |
+| answer the interview and approve the brief | write requirements, C4 model, ADRs, plan, code and tests |
+| settle parked items and accept the security record in the closing round | answer all other questions, and log each answer |
+| accept or note security risks | fix security findings |
+| review and merge the PR | check each other's work, never their own |
+
+- **Questions after the brief** go to a read-only resolver agent. It decides from
+  the brief, the rules, the docs and the code. Its answers are in the design log
+  on the docs site and in `docs/ways-of-working/decisions.md`, always marked as
+  the agent's.
+- **Stop items** (new dependencies, auth, secrets, deleting data, anything
+  outside the brief) are never decided by an agent. They are parked while the
+  rest of the work goes on.
+- **The main agent reads docs, not code.** Sub-agents read, write and verify the
+  code.
 
 If any phase discovers a requirement that isn't in the specification, the
 pipeline resets to `docs` rather than working around the gap. Specs stay
@@ -27,9 +47,9 @@ complete.
 
 | Skill | Invoked by | Purpose |
 |---|---|---|
-| `sdd` | user | Entry point. Creates a bd epic, drives the pipeline, manages resets |
+| `sdd` | user | Entry point. Interviews you, creates a bd epic, drives the pipeline to a PR |
 | `docs` | sdd or user | C4 interview, sphinx-needs requirements, ADRs, Sphinx site |
-| `plan` | sdd | Preflight checks, decompose into tasks, confirm gate, create bd issues |
+| `plan` | sdd | Preflight checks, decompose into tasks, plan review, create bd issues |
 | `conductor` | sdd | Wave-based worker spawner, dependency ordering, synthesis |
 | `implement` | conductor | Coder, tester, and reviewer worker behavior |
 | `arch-review` | sdd | Test quality sensors, REQ coverage, C4 boundary, ADR compliance |
@@ -39,6 +59,10 @@ complete.
 `skills/rules/RULES.md`, `skills/rules/TESTING.md`, and
 `skills/rules/CODEGRAPH.md` are shared references read by the agent skills —
 not user-invokable.
+
+Three read-only agents live in `agents/`: `resolver` (answers questions in your
+place), `phase-reviewer` (gives the verdict on docs, plan and architecture) and
+`security-analyst`.
 
 ## Ways of working
 
@@ -75,10 +99,11 @@ with a local model. It never changes what agents do and agents never read the sc
 ## Security review
 
 A security analyst agent (opus, read-only tools) reviews the pipeline twice:
-`security-design` after the docs are approved, and `security-review` after
-arch-review. Each findings list goes through an interactive operator gate, and
-those are the two operator pauses: the operator decides every finding (fix,
-accept risk, add a requirement, note) and no agent decides for them. Threats,
+`security-design` after the docs pass review, and `security-review` after
+arch-review. Agents turn design findings into requirements and fix code findings.
+Only you can accept a risk, note a finding, confirm a mitigation or accept a
+change to a protected path. Those decisions are collected in the closing round,
+and the gate script refuses to finish the run without them. Threats,
 accepted risks and review records live in `docs/source/security/` and are
 append-only; `scripts/security_gate.py check` verifies them before the run can
 move to `plan`, move to `done` or be closed. Paths changed after the design
@@ -194,7 +219,7 @@ pip install -r docs/requirements.txt   # sphinx, furo, sphinx-needs
 # Bootstrap a new project's docs site (idempotent)
 python skills/docs/scripts/bootstrap_sphinx.py
 
-# Start a feature (docs skill runs first if spec is incomplete)
+# Start a feature: interview, brief, then autonomous to a PR
 /sdd FEAT-AUTH
 ```
 

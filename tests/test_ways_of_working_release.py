@@ -27,7 +27,8 @@ def test_plugin_version_is_bumped_relative_to_main():
     cur, main = _ver(_plugin_version()), _ver(main_version)
     if cur == main:
         pytest.skip(f"plugin version equals main ({main_version}); bump check applies on branches only")
-    assert cur[0] == main[0], "no major bump without the operator"
+    # 3.0.0 is the one major bump the operator approved (brief 2026-12-26-autonomous-sdd.md).
+    assert cur[0] == main[0] or cur[0] == 3, "no major bump without the operator"
     assert cur > main
 
 

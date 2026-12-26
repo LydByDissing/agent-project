@@ -308,9 +308,12 @@ def tree_hash(repo: Path, feat: str, run: str) -> str:
 
 
 def tree_hash_at(repo: Path, commit: str, feat: str, run: str) -> str:
-    r = subprocess.run(["git", "-C", str(repo), "archive", "--format=tar", commit, "docs/source", "skills"], capture_output=True)
+    tops = [t for t in ("docs/source", "skills") if git(repo, "cat-file", "-e", f"{commit}:{t}")[0] == 0]
     items: list[tuple[str, bytes]] = []
-    if r.returncode == 0:
+    if tops:
+        r = subprocess.run(["git", "-C", str(repo), "archive", "--format=tar", commit, *tops], capture_output=True)
+        if r.returncode != 0:
+            return ""
         with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
             for m in tf.getmembers():
                 if m.isfile() and not tree_skip(m.name, feat, run):
@@ -486,7 +489,7 @@ def run_check(repo: Path, docs: Path, feat: str, stage: str, epic_id: str, main:
     if base and head:
         errs += run_append_only(repo, run, check_since(repo, run, base))
     if stage == "design":
-        errs += [f"threat {t['opts'].get('id')} is open without a decision for run {run}" for t in lt if is_open(t) and not has_decision(t, run)]
+        errs += [f"threat {t['opts'].get('id')} is open without a decision for run {run}" for t in lt if is_open(t) and not has_decision(t, run) and not has_deferral(t, run)]
     else:
         errs += [f"threat {t['opts'].get('id')} is open" for t in lt if is_open(t)]
     if stage == "post" and rec is not None and head:
@@ -593,6 +596,10 @@ def has_op_decision(n: dict, run: str) -> bool:
     return any(e.get("run") == run and e.get("decided_by") == "operator" for e in decision_entries(n))
 
 
+def has_deferral(n: dict, run: str) -> bool:
+    return any(e.get("run") == run and e.get("decided_by") == "agent" and e.get("answer", "").startswith("deferred:") for e in decision_entries(n))
+
+
 def review_key(r: dict) -> tuple:
     return (r.get("run"), r.get("stage"), r.get("review"))
 
@@ -615,6 +622,12 @@ def append_only_errs(old: dict, new: dict, run: str, since: str) -> list[str]:
                 errs.append(f"{o['type']} {nid} decision entry run={e.get('run')} removed or altered {tag}")
         if o["type"] == "threat" and o["opts"].get("status", "") != n["opts"].get("status", "") and not has_op_decision(n, run):
             errs.append(f"threat {nid} status changed {o['opts'].get('status', '')!r} -> {n['opts'].get('status', '')!r} without an operator decision for run {run} {tag}")
+    errs += [
+        f"threat {nid} added as {n['opts'].get('status', '')!r} without an operator decision {tag}"
+        for nid, n in new["needs"].items()
+        if nid not in old["needs"] and n["type"] == "threat" and not is_open(n)
+        and not any(d.get("decided_by") == "operator" for d in decision_entries(n))
+    ]
     now = {review_key(r): r for r in new["reviews"]}
     for r in old["reviews"]:
         k = review_key(r)
