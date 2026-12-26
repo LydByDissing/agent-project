@@ -15,3 +15,4 @@ and what alternatives were rejected.
    adr-006-local-decision-model-backend
    adr-007-local-sycl-decision-container
    adr-008-autonomous-pipeline
+   adr-009-knowledge-bank
