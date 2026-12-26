@@ -58,3 +58,5 @@ Log integrity: ok (decisions.md only grew).
 4. Not done
    - Live dry run. An independent agent walked a sample feature through the text twice instead. It found 15 problems, then 7; all were addressed, but the last 7 fixes were not walked again.
    - Security design and post reviews, bd epic, and marking the requirements implemented.
+
+Operator decision (2026-12-26): Q1 — "do not have access here. we can always go back to previous commit": merge without the Linux checks first. The live dry run, bd epic and security review remain open follow-ups.
