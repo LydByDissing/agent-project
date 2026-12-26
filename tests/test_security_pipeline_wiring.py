@@ -138,7 +138,7 @@ def test_plan_flags_protected_out_and_no_inherit_labels():
     t = rd("skills", "plan", "SKILL.md")
     gate = t[t.index("## Step 4"): t.index("## Step 5 ")]
     assert has(gate, r"Protected paths", r"\[out\]", r"Protected set", r"RULES\.md")
-    creates = re.findall(r"^\w+=\$\(bd create [^\n]*", t, re.M)
+    creates = [c for c in re.findall(r"^\w+=\$\(bd create [^\n]*", t, re.M) if "--help" not in c]
     assert len(creates) >= 3
     assert all("$NO_INHERIT" in c for c in creates)
     assert has(t, r"NO_INHERIT=\$\(bd create --help[^\n]*--no-inherit-labels")

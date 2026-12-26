@@ -277,8 +277,8 @@ def test_lib_fallback_protects_gate_tests(tmp_path):
 
 def test_security_review_reads_rules_exclusions_and_protected():
     t = rd("skills", "security-review", "SKILL.md")
-    assert re.search(r"Exclusion list.*default list in `skills/rules/RULES\.md`", t, re.S)
-    assert "(`skills/rules/RULES.md` defines the set)" in t
+    assert re.search(r"Exclusion list.*default list in `\$\{CLAUDE_PLUGIN_ROOT\}/skills/rules/RULES\.md`", t, re.S)
+    assert "(`${CLAUDE_PLUGIN_ROOT}/skills/rules/RULES.md` defines the set)" in t
     r = rd("skills", "rules", "RULES.md")
     ex = sect(r, "Review exclusions", 2)
     for tok in ("lockfiles", "*.svg", "*.png", "dist/", "node_modules/", "learn-app/server.js", "learn-app/cli.js", "learn-app/dist/"):

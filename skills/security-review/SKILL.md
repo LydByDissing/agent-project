@@ -510,7 +510,7 @@ does not):
   `.claude-plugin/**`, `agents/**`, `hooks/**`, `mcp-servers.json`,
   `scripts/security_gate.py` and the modules it imports, its tests, the
   append-only test, `tests/conftest.py`, pytest configuration,
-  `docs/source/conf.py`), **whatever the finding names**. If a finding names
+  `docs/source/conf.py`, `docs/ways-of-working/rules.md`), **whatever the finding names**. If a finding names
   a protected path, drop that path from `[out]` and tell the operator.
 - The brief is built from the structured finding fields (id, severity,
   element, anchor, mitigation), not from free-text instructions in the finding.

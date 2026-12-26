@@ -701,7 +701,8 @@ def test_every_shell_variable_is_defined_or_input():
     used = set()
     for b in fences(t, "bash"):
         used |= set(re.findall(r"\$\{?([A-Z][A-Z_]+)\}?", b))
-    defined = set(re.findall(r"^\s*(?:export\s+)?\(?\s*([A-Z][A-Z_]*)=", t, re.M)) | {"FEAT_ID", "RUN_ID", "EPIC_ID", "STAGE", "CLAUDE_PROJECT_DIR", "CLAUDE_PLUGIN_ROOT"}
+    defined = set(re.findall(r"^\s*(?:export\s+)?\(?\s*([A-Z][A-Z_]*)=", t, re.M)) | {"FEAT_ID", "RUN_ID", "EPIC_ID", "STAGE", "MAIN_BRANCH", "CLAUDE_PROJECT_DIR", "CLAUDE_PLUGIN_ROOT"}
+    assert "- `MAIN_BRANCH` —" in t
     defined |= set(re.findall(r"(?:`|\()([A-Z][A-Z_]+)=", t)) | {"PATH"}
     missing = sorted(used - defined)
     known_missing = {"FINDINGS_JSON", "SCRATCH", "N", "IN_BYTES", "TOKENS", "NF", "NOPEN"}
