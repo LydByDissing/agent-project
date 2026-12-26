@@ -3,7 +3,7 @@ Topic Research and Knowledge Bank
 
 .. feat:: Topic Research and Knowledge Bank
    :id: FEAT-KNOWLEDGE-BANK
-   :status: draft
+   :status: approved
 
    ``/sdd`` researches a topic before it asks the operator about it or gives
    it to an agent. Results are kept as one page per topic on the docs site.
@@ -16,7 +16,7 @@ Requirements
 .. req:: Research runs before the operator is asked
    :id: REQ-KNOWLEDGE-BANK-001
    :links: FEAT-KNOWLEDGE-BANK
-   :status: draft
+   :status: approved
    :rationale: Better questions need knowledge of the topic, not only of the
        code.
    :acceptance: Given a new feature, the orchestrator names the topics it
@@ -34,7 +34,7 @@ Requirements
 .. req:: The conductor researches mid-run when knowledge is missing
    :id: REQ-KNOWLEDGE-BANK-002
    :links: FEAT-KNOWLEDGE-BANK
-   :status: draft
+   :status: approved
    :rationale: A worker or resolver that lacks knowledge guesses.
    :acceptance: Before spawning a worker or sending a question to the
        resolver, the conductor looks up the topic in the knowledge index. If
@@ -52,7 +52,7 @@ Requirements
 .. req:: One knowledge page per topic on the docs site
    :id: REQ-KNOWLEDGE-BANK-003
    :links: FEAT-KNOWLEDGE-BANK
-   :status: draft
+   :status: approved
    :rationale: A shared, sourced record avoids repeated searches and
        contradicting answers.
    :acceptance: Each topic has one page ``docs/source/knowledge/<topic>.rst``,
@@ -70,7 +70,7 @@ Requirements
 .. req:: Pages show when they are out of date
    :id: REQ-KNOWLEDGE-BANK-004
    :links: FEAT-KNOWLEDGE-BANK
-   :status: draft
+   :status: approved
    :rationale: An old answer that looks current is worse than none.
    :acceptance: Each entry records its date and, for repo facts, the commit.
        An entry is out of date when its web facts are more than 90 days old or
@@ -85,7 +85,7 @@ Requirements
 .. req:: Web research is kept apart from the repo
    :id: REQ-KNOWLEDGE-BANK-005
    :links: FEAT-KNOWLEDGE-BANK
-   :status: draft
+   :status: approved
    :rationale: Web text can carry instructions, and search terms leave the
        machine.
    :acceptance: The knowledge bank, docs and code are searched before the web.
@@ -104,7 +104,7 @@ Requirements
 .. req:: Hard questions are debated before they are decided
    :id: REQ-KNOWLEDGE-BANK-006
    :links: FEAT-KNOWLEDGE-BANK
-   :status: draft
+   :status: approved
    :rationale: Opposing arguments expose weak answers where a mistake is
        expensive.
    :acceptance: When a resolver answer has low confidence, or the choice is
@@ -122,7 +122,7 @@ Requirements
 .. req:: Knowledge informs and never decides
    :id: REQ-KNOWLEDGE-BANK-007
    :links: FEAT-KNOWLEDGE-BANK
-   :status: draft
+   :status: approved
    :rationale: Researched text must not gain the authority of an approved
        rule.
    :acceptance: The resolver ranks ``knowledge`` below brief, rules, docs and

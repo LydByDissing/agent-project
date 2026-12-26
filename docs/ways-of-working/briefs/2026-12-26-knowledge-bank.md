@@ -37,6 +37,7 @@ Prefer reusing a page over searching again, a short sourced page over a long one
 - Approval covers the draft spec and ADR-009, edits to `skills/**`, `agents/**` and `.claude-plugin/plugin.json` that they describe, pushing the feature branch and opening the PR.
 
 Budget: 8 hours or 3 resets, whichever comes first
+Approved: 2026-12-26 by operator, sha256=5cf864449e45e4df9d157b21e7b3b8bf3f37ecd865a730eb54546505059eebaa, answer="approve the brief and spec, start building"
 
 ## Open questions
 

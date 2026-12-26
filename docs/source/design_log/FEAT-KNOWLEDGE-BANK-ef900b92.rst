@@ -38,3 +38,9 @@ topic (recommended); one page per search.
 (recommended); debate every question; no debate yet.
 
 **User**: Debate hard ones.
+
+**Agent**: Do you approve this brief and spec, including edits to
+``skills/**``, ``agents/**`` and ``.claude-plugin/plugin.json`` (3.1.0),
+pushing the branch and opening a PR?
+
+**User**: approve the brief and spec, start building
