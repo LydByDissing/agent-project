@@ -277,7 +277,7 @@ Rules:
 Run validate **before** the gate and before anything is written.
 
 ```bash
-python3 "$GATE" validate --feature "$FEAT_ID" --findings "$FINDINGS_JSON"
+python3 "$GATE" validate --feature "$FEAT_ID" --findings "$FINDINGS_JSON" --docs "${CLAUDE_PROJECT_DIR:-.}/docs/source"
 ```
 
 - Exit 0: the findings are well-formed and their C4 ids and REQ/THREAT links
@@ -558,7 +558,7 @@ heading as `decisions (agent):`.
    `docs/source/security/**` and the run's design log):
 
    ```bash
-   TREE=$(python3 "$GATE" tree-hash --feature "$FEAT_ID" --run "$RUN_ID")
+   TREE=$(python3 "$GATE" tree-hash --feature "$FEAT_ID" --run "$RUN_ID" --repo "$CLAUDE_PROJECT_DIR")
    HEAD_SHA=$(git rev-parse HEAD)
    ```
 
@@ -598,8 +598,9 @@ heading as `decisions (agent):`.
    COMMIT_MSG_FILE=$(mktemp)        # write the commit message (format below) into it
    SECURITY_BLOCK_FILE=$(mktemp)    # write the [security] block text (step 12) into it
    WOW_PATHS=""; [ -d docs/ways-of-working ] && WOW_PATHS="docs/ways-of-working"
-   python3 "$GATE" redact-check --paths docs/source/security $WOW_PATHS --feature "$FEAT_ID" --run "$RUN_ID" --text-file "$COMMIT_MSG_FILE" "$SECURITY_BLOCK_FILE"
-   python3 "$GATE" append-only --run "$RUN_ID" --working-tree
+   [ -d docs/source/knowledge ] && WOW_PATHS="$WOW_PATHS docs/source/knowledge"
+   python3 "$GATE" redact-check --paths docs/source/security $WOW_PATHS --feature "$FEAT_ID" --run "$RUN_ID" --text-file "$COMMIT_MSG_FILE" "$SECURITY_BLOCK_FILE" --repo "$CLAUDE_PROJECT_DIR"
+   python3 "$GATE" append-only --run "$RUN_ID" --working-tree --repo "$CLAUDE_PROJECT_DIR"
    ```
 
    `--working-tree` compares the pending, uncommitted edits, so an altered
@@ -661,7 +662,7 @@ skill's "Running the gate check" (`base-path` first, then the HEAD check, plus t
 base-worktree run when a gate file `differs`):
 
 ```bash
-python3 "$GATE" check --feature "$FEAT_ID" --stage "$STAGE" --epic "$EPIC_ID" --main main
+python3 "$GATE" check --feature "$FEAT_ID" --stage "$STAGE" --epic "$EPIC_ID" --main main --repo "$CLAUDE_PROJECT_DIR"
 ```
 
 Exit 0 is required to advance (from every run that section requires) to advance. On a non-zero exit, show the error lines and

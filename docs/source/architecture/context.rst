@@ -44,6 +44,10 @@ Elements
      - External System
      - LLM inference for all pipeline phases. SDD spawns sub-agents (docs,
        plan, conductor, implement, arch-review) as Claude API calls.
+   * - Public web
+     - External System
+     - Source of topic facts for the knowledge bank. Only the Topic Researcher
+       reaches it, with general questions and no project details.
    * - Sphinx Docs Site
      - External System
      - Static HTML site built from RST. The human-readable source of

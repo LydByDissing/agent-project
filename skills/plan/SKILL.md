@@ -30,6 +30,10 @@ a component lives in for `[file read=]` and `[out]`, ask a scout sub-agent. Do
 not read source files yourself. Settle open choices as described in "Resolving
 questions" in the sdd skill, never by asking the operator.
 
+Look up the topics of the feature in the knowledge bank, and research what is missing
+(`${CLAUDE_PLUGIN_ROOT}/skills/rules/KNOWLEDGE.md`). Add each page a task needs as
+`[file read=docs/source/knowledge/<topic>.rst]`.
+
 ---
 
 ## Workflow

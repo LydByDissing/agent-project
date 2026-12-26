@@ -33,6 +33,12 @@ guardrails ──► interview ──[you approve the brief]──► docs ─�
   the brief, the rules, the docs and the code. Its answers are in the design log
   on the docs site and in `docs/ways-of-working/decisions.md`, always marked as
   the agent's.
+- **Topics are researched first.** Before the interview, the closing round and work
+  that needs it, agents look in the project's knowledge bank, then the docs, the
+  code and the web. Each topic has one sourced page under `docs/source/knowledge/`.
+  The agent that searches the web cannot read your repo.
+- **Hard questions are debated**: two agents argue opposing options, and then the
+  resolver decides.
 - **Stop items** (new dependencies, auth, secrets, deleting data, anything
   outside the brief) are never decided by an agent. They are parked while the
   rest of the work goes on.
@@ -56,13 +62,14 @@ complete.
 | `security-review` | sdd | Threat analysis of the design and of the code, operator decisions, review records |
 | `ways-of-working` | user or sdd | Guardrails, briefed autonomous work, review handover and learning from corrections, in five modes |
 
-`skills/rules/RULES.md`, `skills/rules/TESTING.md`, and
+`skills/rules/RULES.md`, `skills/rules/TESTING.md`, `skills/rules/KNOWLEDGE.md` and
 `skills/rules/CODEGRAPH.md` are shared references read by the agent skills —
 not user-invokable.
 
-Three read-only agents live in `agents/`: `resolver` (answers questions in your
-place), `phase-reviewer` (gives the verdict on docs, plan and architecture) and
-`security-analyst`.
+Five agents without write tools live in `agents/`: `resolver` (answers questions in your
+place), `phase-reviewer` (gives the verdict on docs, plan and architecture),
+`security-analyst`, `topic-researcher` (searches the web and has no access to the repo)
+and `advocate` (argues one side of a hard question).
 
 ## Ways of working
 

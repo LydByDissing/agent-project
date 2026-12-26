@@ -291,3 +291,55 @@ Append-only. Only the Reviewed: and Status: fields of an entry change.
 - Rule used: none
 - Reviewed: pending
 - Brief: docs/ways-of-working/briefs/2026-12-26-autonomous-sdd.md
+
+### 2026-12-26 Markup check for knowledge pages
+- ID: 2026-12-26-06
+- Chose: a grep that rejects directives, roles, links and HTML in a topic page before each commit
+- Instead of: trusting agents to write plain sentences
+- Why: web text could otherwise carry raw HTML or file includes into the docs build; the spec did not name this risk
+- Confidence: high
+- To undo: remove the grep from skills/rules/KNOWLEDGE.md and its tests
+- Zone: decide
+- Decided by: main
+- Rule used: none
+- Reviewed: pending
+- Brief: docs/ways-of-working/briefs/2026-12-26-knowledge-bank.md
+
+### 2026-12-26 One shared procedure file
+- ID: 2026-12-26-07
+- Chose: skills/rules/KNOWLEDGE.md, referred to by sdd, conductor, plan and docs
+- Instead of: repeating the steps in each skill, or a new user-visible skill
+- Why: one place to change, same pattern as CODEGRAPH.md
+- Confidence: high
+- To undo: move the text into the skills
+- Zone: decide
+- Decided by: main
+- Rule used: none
+- Reviewed: pending
+- Brief: docs/ways-of-working/briefs/2026-12-26-knowledge-bank.md
+
+### 2026-12-26 Resolver flags a debate, a new resolver decides
+- ID: 2026-12-26-08
+- Chose: the first resolver sets debate=true and the answer is not acted on
+- Instead of: the conductor judging which questions are hard
+- Why: the resolver knows its own confidence; a new one is not anchored on its first answer
+- Confidence: medium
+- To undo: drop the debate field in agents/resolver.md and the Debate section in KNOWLEDGE.md
+- Zone: decide
+- Decided by: main
+- Rule used: none
+- Reviewed: pending
+- Brief: docs/ways-of-working/briefs/2026-12-26-knowledge-bank.md
+
+### 2026-12-26 Researcher and advocates run on sonnet
+- ID: 2026-12-26-09
+- Chose: sonnet for searching and arguing, opus for deciding
+- Instead of: opus for all
+- Why: they gather and argue, and the opus resolver checks the claims
+- Confidence: medium
+- To undo: change model: in the two agent files and the RULES.md table
+- Zone: decide
+- Decided by: main
+- Rule used: none
+- Reviewed: pending
+- Brief: docs/ways-of-working/briefs/2026-12-26-knowledge-bank.md

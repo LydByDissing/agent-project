@@ -12,3 +12,4 @@ Features
    ways-of-working
    decision-model
    autonomous-sdd
+   knowledge-bank
