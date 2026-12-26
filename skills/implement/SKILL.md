@@ -122,8 +122,8 @@ code before writing tests.
 ### 3. Determine test type
 
 Apply RULES.md test requirements for the component type. If no ADR exists
-for the test framework, write `s=blocked` and explain that a framework ADR
-is needed before tests can be written. Do not guess.
+for the test framework, write `s=blocked` with a `[question]` that asks for a
+framework ADR. Do not guess.
 
 ### 4. Write tests
 
@@ -147,7 +147,7 @@ the test or the implementation. Fix it and re-run. Maximum 3 cycles.
 
 After 3 failed cycles: write `s=blocked` with the exact failure output and
 a clear description of what you tried. Do not invent a workaround. The
-conductor will surface this to sdd, which will escalate to the user.
+conductor retries with the notes and then parks the job for the closing round.
 
 **Tests must pass before writing `s=ok`.**
 
@@ -256,6 +256,16 @@ bounces the pipeline back to the docs phase. The reset counter on the epic
 is incremented.
 
 **Never work around a missing requirement.** Surface it.
+
+---
+
+## Questions
+
+The brief and `docs/ways-of-working/rules.md` are binding. If they leave a choice
+open, take the reversible option and report it as `[note sev=info]`. If you
+cannot go on without an answer, write `s=blocked` with
+`[question]<question and options>[/question]`. The resolver answers it and the
+conductor re-spawns you. Never ask the operator.
 
 ---
 

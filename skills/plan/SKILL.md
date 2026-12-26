@@ -2,13 +2,13 @@
 name: plan
 description: >
   SDD planning skill. Validates documentation prerequisites, reads feature
-  requirements and C4 context from docs, decomposes into bd tasks, presents
-  a user confirmation gate, creates bd issues with enriched DSL, and hands
-  off to the conductor. Called by the sdd skill after docs are approved.
+  requirements and C4 context from docs, decomposes into bd tasks, has the
+  plan reviewed independently, creates bd issues with enriched DSL, and hands
+  off to the conductor. Called by the sdd skill after the docs pass review.
   Not normally invoked directly.
 ---
 
-# [origin ref=llm-dsl-2zv1.13,llm-dsl-gu1y.13,llm-dsl-l3a,llm-dsl-0p1 req=REQ-OPERATOR-EDU-004,REQ-TRACER-BULLETS-001,REQ-TRACER-BULLETS-002,REQ-TRACER-BULLETS-003,REQ-TRACER-BULLETS-004 c4=sdd_skills/plan_skill]
+# [origin ref=llm-dsl-2zv1.13,llm-dsl-gu1y.13,llm-dsl-l3a,llm-dsl-0p1 req=REQ-OPERATOR-EDU-004,REQ-TRACER-BULLETS-001,REQ-TRACER-BULLETS-002,REQ-TRACER-BULLETS-003,REQ-TRACER-BULLETS-004,REQ-AUTONOMOUS-SDD-007 c4=sdd_skills/plan_skill]
 #   [intent]Planning skill prompts for SDD pipeline: validates docs, extracts requirements and C4 context, decomposes into tracer-bullet vertical slices driven by observable behavior with prefactor identification and file-overlap dependencies, tags exec jobs with learn topics and prepares matching lessons[/intent]
 # [/origin]
 
@@ -25,6 +25,11 @@ Read `skills/rules/RULES.md` before starting.
 - `RUN_ID` — unique run identifier (8-char hex)
 - `CLAUDE_PROJECT_DIR` — project root
 
+You plan from the docs. When you need a fact from the code, such as which files
+a component lives in for `[file read=]` and `[out]`, ask a scout sub-agent. Do
+not read source files yourself. Settle open choices as described in "Resolving
+questions" in the sdd skill, never by asking the operator.
+
 ---
 
 ## Workflow
@@ -33,7 +38,7 @@ Read `skills/rules/RULES.md` before starting.
 1. PREFLIGHT   — verify docs are ready for this feature
 2. EXTRACT     — read requirements and C4 context from docs
 3. DECOMPOSE   — plan tasks per component group; tag each job with topics=
-4. CONFIRM     — present plan to user; hard gate
+4. REVIEW      — independent verdict on the plan; hard gate
 5. CREATE      — create bd issues with enriched DSL
 5b. LEARN      — prepare lessons for the tagged topics (never blocks the gate)
 6. HANDOFF     — return [exec] block to sdd
@@ -51,7 +56,7 @@ Run all checks. Do not proceed past step 1 if any check fails.
 cd docs && make html 2>&1 | grep -E "ERROR|WARNING" | head -20
 ```
 
-If errors: report them, ask user to fix docs, do not proceed.
+If errors: signal sdd to run the docs skill with the errors, do not proceed.
 
 ### 1b. Feature exists in docs
 
@@ -73,7 +78,8 @@ If not found: report gap. Signal sdd to run the docs skill.
 ### 1e. C4 L3 exists for each component referenced by this feature
 
 For each `c4_component` value found in the feature's requirements:
-- Check `docs/source/architecture/components/<c4_component>.rst` exists
+- Check that a page in `docs/source/architecture/components/` describes it: either
+  `<c4_component>.rst`, or a section for it in its container's page
 - Check it is not in draft status
 
 ### 1f. Every requirement in the feature has all required fields
@@ -82,7 +88,7 @@ For each `.. req::` in the feature file, verify:
 - `:rationale:` — present and non-empty
 - `:acceptance:` — present and non-empty
 - `:non_goal:` — present and non-empty
-- `:c4_component:` — present, non-empty, and has a corresponding L3 file
+- `:c4_component:` — present, non-empty, and described on an L3 page (1e)
 - `:c4_container:` — present and non-empty
 
 If any field is missing: list every gap. Signal sdd to run docs skill.
@@ -121,7 +127,7 @@ Parse `docs/source/specs/features/<feature-name>.rst`. Collect for each `.. req:
 For each unique `c4_component` referenced:
 
 ```bash
-cat docs/source/architecture/components/<c4_component>.rst
+grep -rln "<c4_component>\|<Component Name>" docs/source/architecture/components/   # then read its section
 ```
 
 Extract the component narrative (responsibility, patterns, ownership, interfaces).
@@ -312,9 +318,9 @@ library topic applies. Never invent a topic that has no plausible learning value
 
 ---
 
-## Step 4 — Confirm Gate (hard stop)
+## Step 4 — Plan Review Gate (hard stop)
 
-Present to the user:
+Write the plan in this form to `.sdd/review/<RUN_ID>-plan.md`:
 
 ```
 ## Understanding
@@ -348,24 +354,30 @@ Task N — reviewer (full feature): review all coder output
 
 ## Definition of Done
 <sentence>
-
-Shall I proceed?
 ```
 
-**Protected-set flag.** Before presenting, read the glob list from the
+**Protected-set flag.** Before the review, read the glob list from the
 `Protected set` section of `skills/rules/RULES.md` (never hard-code it) and
 compare every task's `[out]` paths against it. Flag each task that touches a
-protected path in the `Protected paths` section above, so the operator sees
-that the post security review will require an operator decision for it.
+protected path in the `Protected paths` section above, so the closing
+round can ask for the operator decision that the post security review requires.
 
-**Stop. Do not continue until the user explicitly approves.**
-On requested changes, update the plan and re-present before proceeding.
+**Stop items.** A task that needs a Stop-zone action (for example a new
+dependency) is not planned as if it were allowed, unless an operator exception
+covers it. Log it and park it with the tasks that depend on it. Create their bd
+issues in step 5 as well, with the label `parked=<decisions.md ID>`, but leave them
+out of the `[exec]` block. They run if the operator agrees in the closing round.
+
+**Do not continue until the plan passes review.** Run "Review verdicts" in the
+sdd skill with `phase: plan`, the brief, the plan file, the feature spec and the parked list. On
+`fail`, update the plan and have it reviewed again. Show the operator a short
+summary of the passed plan for information, and go on without waiting.
 
 ---
 
 ## Step 5 — Create bd Issues
 
-Only run after explicit user approval.
+Only run after the plan has passed review.
 
 For each task, create a bd issue with a body containing the enriched DSL.
 Create every task issue with `--no-inherit-labels`, so tasks do not inherit the
@@ -375,8 +387,7 @@ Every issue MUST carry `feat=FEAT_ID`, `run=RUN_ID`, `req=REQ-XXX` (or
 `req=REQ-XXX,REQ-YYY` for multi-req coder tasks) labels.
 
 ```bash
-RUN_ID=$(python3 -c "import uuid; print(uuid.uuid4().hex[:8])")
-
+# RUN_ID is the input from sdd and equals the epic's run= label. Never generate a new one here.
 BD_CODER=$(bd create "Coder: <component> — <goal>" --silent --no-inherit-labels \
   --labels "feat=$FEAT_ID,run=$RUN_ID,req=REQ-XXX,phase=implement,agent=coder" \
   --acceptance "<acceptance criterion>" \
@@ -437,7 +448,7 @@ done
 
 ## Step 5b — Prepare Lessons for Tagged Topics
 
-Runs after the bd issues exist, so it never delays the confirm gate. Skip this
+Runs after the bd issues exist, so it never delays the plan review. Skip this
 step only if no job carries `topics=`.
 
 **1. Read the operator's interest.** Let `LEARN_HOME="${SDD_LEARN_HOME:-$HOME/.sdd}"`.
@@ -452,6 +463,8 @@ entry is absent, the interest is `basics`.
 | `deep` | `intro`, `working`, `deep` |
 | `basics` | `intro` |
 | `skip` | none (generate nothing for this topic) |
+
+Give parts 3 and 4 to a sub-agent, because lessons cite source code.
 
 **3. Write missing lessons.** For each tagged topic whose interest is not `skip`,
 and for each allowed level with no lesson at that level in `learn/<domain>/<topic>/`:

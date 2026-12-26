@@ -1,4 +1,4 @@
-<!-- [origin ref=llm-dsl-5db req=REQ-DESIGN-CHAT-001,REQ-DESIGN-CHAT-002 c4=sdd_skills/docs_skill]
+<!-- [origin ref=llm-dsl-5db req=REQ-DESIGN-CHAT-001,REQ-DESIGN-CHAT-002,REQ-AUTONOMOUS-SDD-005,REQ-AUTONOMOUS-SDD-007 c4=sdd_skills/docs_skill]
   [intent]Docs Skill instruction set; Step 5b implements design log RST authoring (REQ-001) and C4 element tagging (REQ-002).[/intent]
 [/origin] -->
 
@@ -28,14 +28,37 @@ Read `skills/rules/RULES.md` before starting.
 ```
 1. BOOTSTRAP   — set up ./docs/ Sphinx + sphinx-needs site (idempotent)
 2. SCOPE       — determine what to document (architecture level, feature, ADR)
-3. INTERVIEW   — structured questions, one or two at a time
+3. INTERVIEW   — direct mode: ask the user; pipeline mode: work from the brief
 4. WRITE       — diagrams (.puml), RST pages, sphinx-needs directives
 5. RENDER      — generate SVG from all .puml files
 6. BUILD       — sphinx-build to verify no errors
-7. GATE        — present docs to user; wait for explicit approval before advancing
+7. GATE        — direct mode: user approval; pipeline mode: review verdict
 ```
 
-Never skip step 7. The user must read and approve before the sdd pipeline advances.
+Never skip step 7.
+
+## Two modes
+
+**Direct mode**: the user invoked this skill. Interview them and wait for their
+approval, as described in each step.
+
+**Pipeline mode**: the sdd skill called this skill with a `BRIEF`. The operator
+has been interviewed and has approved the brief, so do not ask them anything:
+
+- Check that the brief's approval is valid (approval protocol in the
+  ways-of-working skill). If not, return to sdd.
+- Spawn a scout for the facts the docs need from the code: components, stack,
+  interfaces and ownership.
+- Spawn a docs author sub-agent for steps 2 to 6. Give it the brief, `rules.md`,
+  the scout's report, any new requirements from a reset, and the formats in this
+  file. It uses the questions in step 3 as a checklist and answers them from
+  that material. What it cannot answer it returns as `[question]`, together with
+  a finished draft of the rest.
+- Settle each `[question]` as described in "Resolving questions" in the sdd
+  skill, then send the answers to the author.
+- Write or check the design log (step 5b) yourself, because you hold the
+  interview.
+- A first feature in a project without C4 pages gets all three levels.
 
 ---
 
@@ -88,7 +111,9 @@ before asking — do not re-ask questions already captured.
 
 ## Step 3 — Interview
 
-Conduct conversationally: one or two questions at a time. Confirm each answer
+In pipeline mode this is the author's checklist, not a conversation.
+
+In direct mode, conduct conversationally: one or two questions at a time. Confirm each answer
 before moving on. Carry answers from higher levels into lower-level interviews.
 
 ### C4 Level 1: System Context
@@ -379,7 +404,23 @@ Interview Transcript
 **User**: <user's answer>
 
 [continue for every Q&A pair in order]
+
+Questions resolved by agents
+----------------------------
+
+**Question** (from <agent or phase>): <question>
+
+**Resolver**: <choice>. Instead of: <alternative>. Basis: <basis> (<refs>).
+Confidence: <level>. Decision: <decisions.md ID, or "Free zone">.
+
+[continue for every resolver answer in order; "None" if there were none]
 ```
+
+**Authorship rule**: `User` holds only what the operator said, verbatim. An
+agent's answer is always labelled `Resolver`. In pipeline mode the transcript is
+the interview and the brief approval from `/sdd`. The second section grows
+during the whole run, and the last entry is written before the final security
+review record.
 
 **Tagging rule**: `:c4_elements:` lists every `c4_component` and
 `c4_container` value from requirements written this session, plus container
@@ -421,7 +462,14 @@ Report the output path on success: `docs/_build/html/index.html`
 
 ---
 
-## Step 7 — User Approval Gate (mandatory)
+## Step 7 — Approval Gate (mandatory)
+
+**Pipeline mode**: run the review described in "Review verdicts" in the sdd skill
+with `phase: docs`, the brief and every file written. On `pass`, set the
+requirements to `status: approved`, commit, and return `approved`. Do not ask
+the operator.
+
+**Direct mode**:
 
 Present a summary of what was written:
 
@@ -442,15 +490,20 @@ Please review the documentation. When you are satisfied:
 - Type **revise [what]** to continue editing
 ```
 
-**Do not advance until the user explicitly approves.** This is not optional.
+**In direct mode, do not advance until the user explicitly approves.** This is not optional.
 
 ---
 
 ## Reset Signal
 
 If during the interview or writing you discover a requirement that was implied
-by prior discussion but is not yet captured, do NOT invent it silently. Surface
-it:
+by prior discussion but is not yet captured, do NOT invent it silently.
+
+In pipeline mode, ask the resolver whether it serves the brief's goal. If it
+does, add it with a `decisions.md` entry. If it is outside the brief, it is a
+Stop item and is parked.
+
+In direct mode, surface it:
 
 ```
 New requirement identified: [description]

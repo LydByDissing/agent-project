@@ -4,8 +4,8 @@ description: >
   SDD architecture review skill. Runs after all implement tasks are green.
   Reviews the new code against requirements, ADRs, and all three C4 model
   layers. Surfaces boundary violations, missing coverage, and ADR breaches.
-  Presents findings to user with an approval gate. Signals reset if findings
-  imply undocumented requirements. Called autonomously by the sdd skill.
+  Runs through an independent reviewer whose verdict is the gate. Signals reset
+  if findings imply undocumented requirements. Called autonomously by the sdd skill.
 ---
 
 # Arch-Review Skill
@@ -17,6 +17,14 @@ not just the individual requirements.
 **You run inline in the main-agent context, not as a spawned sub-agent.** You
 spawn a test-quality reviewer sub-agent (step 2b) and, on "fix", a coder
 worker (step 8) via the Agent tool — only the main agent can do that.
+
+**You do not read the code yourself.** Collect paths and results (step 1), run
+the test linter (step 2a), write the run's diff to a file, and give steps 3 to 6
+as the `focus` checklist to `agent-project:phase-reviewer`, with the artifact
+paths, the diff path, the brief, the feature spec, the ADRs, the C4 pages and the
+parked list.
+Where steps 3 to 6 show commands, the reviewer uses its own Read and Grep tools.
+It has no shell, so include the tester `[suite]` results in its prompt.
 
 Read `skills/rules/RULES.md` before starting.
 
@@ -40,8 +48,8 @@ Read `skills/rules/RULES.md` before starting.
 4. BOUNDARY      — verify code lives in the declared C4 component
 5. ADR CHECK     — verify no ADR is violated
 6. C4 COHERENCE  — verify implementation matches L1/L2/L3 descriptions
-7. SUMMARIZE     — present findings to user
-8. GATE          — user approves or requests changes
+7. SUMMARIZE     — group the findings
+8. GATE          — the reviewer's verdict decides
 ```
 
 ---
@@ -91,12 +99,11 @@ the tester issue must be reopened and the finding fixed before arch-review
 can continue. Do not advance to step 3 with unresolved critical findings.
 
 Major findings (generic names, sole `is not None` assertion) are **major**
-findings in the summary. They go to the user approval gate, not an automatic
-block — but the user must explicitly accept them.
+findings in the summary. They fail the gate in step 8 until they are fixed.
 
 ### 2b. LLM sensor (reviewer sub-agent)
 
-After the static sensor passes (or user accepts major findings), spawn a
+After the static sensor has no critical findings, spawn a
 reviewer sub-agent to read the test files for subtler problems:
 
 ```python
@@ -227,7 +234,7 @@ between containers not shown in the container diagram? If so: finding.
 For each C4 component touched by this feature:
 
 ```bash
-cat docs/source/architecture/components/<component>.rst
+grep -rln "<component>" docs/source/architecture/components/   # then read its section
 ```
 
 Compare the component description (responsibility, patterns, ownership)
@@ -279,28 +286,26 @@ Info:     1 (context diagram could be updated to show JWT issuer)
 
 ---
 
-## Step 8 — User Approval Gate
+## Step 8 — Verdict Gate
 
-Present the summary, then:
+Follow "Review verdicts" in the sdd skill with `phase: arch-review`. The
+reviewer's verdict and the findings of steps 2a and 2b decide together:
 
-```
-## Arch Review complete
+- **pass**: no critical and no major finding. sdd advances to security-review.
+- **fix**: a finding the code can solve. Have it fixed and re-run the review, at
+  most three rounds. Then park what still fails.
+- **revise docs**: a finding implies a missing or wrong requirement. sdd resets
+  to the docs phase.
 
-<summary as above>
-
-**Options**:
-- **approve** — accept findings as-is; sdd advances to security-review
-- **fix [finding]** — I will address the listed findings and re-run the review
-- **revise docs [what]** — finding implies a missing or wrong requirement;
-  sdd will reset to the docs phase
-```
-
-**Do not advance until the user explicitly approves. Never close the epic.**
+If it is unclear whether the code or the docs are wrong, ask the resolver.
+A `pass` may carry parked items: the reviewer lists them as info.
+**Do not advance on anything but a pass.
+Do not ask the operator. Never close the epic.**
 
 ### On "fix": re-run review
 
 Create a new coder bd issue for the fix, spawn a worker, verify the fix,
-re-run steps 2–5 for the affected findings. Re-present the summary.
+re-run steps 2–6 for the affected findings with a new reviewer.
 
 ### On "revise docs": signal reset
 
@@ -317,7 +322,7 @@ Return to sdd, which bounces to docs phase and increments reset counter.
 
 ## Approval
 
-After user approval with no outstanding major/critical findings, do NOT close
+After a pass with no outstanding major/critical findings, do NOT close
 the epic and do NOT mark requirements implemented: the security-review phase
 still follows. Return the approval to sdd, which advances to security-review.
 

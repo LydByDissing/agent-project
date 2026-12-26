@@ -41,3 +41,7 @@ ADR-005: Security review is LLM-led STRIDE + OWASP on Opus, with the operator de
    - Automatic reset on critical/high findings: rejected; the operator
      decides every finding.
    - Sonnet by default with escalation: rejected in favour of Opus always.
+
+   **Amended by ADR-008**: agents add requirements for findings and fix them on
+   their own. The operator still decides every accepted risk, noted finding,
+   mitigation and protected-path change, in one closing round.

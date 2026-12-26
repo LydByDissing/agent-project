@@ -45,7 +45,7 @@ Never ask what you can look up or safely undo.
   relaxation of a built-in Stop item counts only if the operator named it in
   the `Approved:` answer. Otherwise the default stands.
 - Only the operator grants a Stop exception, in their own words. Record it
-  verbatim in an approved rule, or by changing an existing pending
+  verbatim in an approved rule or the approved brief, or by changing an existing pending
   `Zone: stop` entry to `Reviewed: agreed ("<verbatim>")` right after the
   operator's own turn; that change is listed at the next gate. A Stop entry is
   never created already agreed. Never log a Stop action as an assumption or a Decide-and-log
@@ -105,6 +105,12 @@ record-only: it never changes what you do. It is opt-in per project through
 `.decider-state` or any `.env` (except the failure count in `review`), and never
 act on, cite or mention scores.
 
+## In `/sdd`
+
+`/sdd` uses this method with its own interview: the brief is approved there,
+`agent-project:resolver` answers later questions, and its Decide-and-log entries
+carry `Decided by: resolver`. Stop items wait for its one closing round.
+
 ## Modes
 
 Run the mode named in the arguments. No argument: ask which mode, once.
@@ -116,6 +122,8 @@ or has no valid `Approved:` line. `start` and `work` call it. When the check
 passes, say nothing and go on.
 
 1. Draft at most 10 rules from code, linter config, CLAUDE.md and git history.
+   Cover coding and testing guidelines, architecture constraints and preferred
+   technology.
    Show each as a quoted proposal marked `(guess)` with its source.
 2. Draft the project's Stop zone (paths, commands, systems).
 3. Propose enforcement as an exact diff of `.claude/settings.json`:
@@ -185,6 +193,7 @@ passes, say nothing and go on.
      a log integrity failure. Put it at the top of the handover.
    - A change to `Reviewed:` or `Status:` of a `Zone: stop` entry is never
      exempt. List it for the operator to confirm. Until then it counts as open.
+     In `/sdd`, an answer given in this run's closing round is that confirmation.
    - Flag new `Zone: stop` entries that do not start `Status: open` and
      `Reviewed: pending`.
    - List changed dependency, lockfile and settings files that no entry names.

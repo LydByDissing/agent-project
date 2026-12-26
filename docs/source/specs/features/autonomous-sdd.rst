@@ -189,7 +189,8 @@ Requirements
        with the rest. When nothing else can proceed, the operator gets one
        round with parked items, security decisions, protected paths and rule
        proposals, each with a recommendation. The round is skipped if it is
-       empty. Work the answers unblock is then finished. The run ends with a
+       empty. A finished run always has one item, because the security gate
+       requires the operator to accept the run's security record. Work the answers unblock is then finished. The run ends with a
        pushed branch, a PR and a handover that lists the least certain
        decisions first. Unanswered items stay open and are named in the PR.
    :non_goal: Does not merge, tag or publish.

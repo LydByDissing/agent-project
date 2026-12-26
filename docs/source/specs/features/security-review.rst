@@ -6,7 +6,7 @@ Security Review — Design-Time and Post-Implementation
    :status: implemented
 
    Adds a security review to the SDD pipeline at two points. The first runs
-   right after the operator approves the docs, before planning. It reviews
+   right after the docs pass review, before planning. It reviews
    the proposed architecture, requirements and skill prompts, where a flaw is
    cheapest to fix, and can send the pipeline back to docs. The second runs
    after testing and arch-review have approved the work. It analyses the
@@ -40,7 +40,7 @@ Requirements
        after implementation, they cost code, tests and a fix loop. In this
        plugin, behaviour lives largely in SKILL.md prompts, so those are
        design input too (THREAT-SDD-SKILLS-011).
-   :acceptance: Given an SDD run whose docs the operator has just approved,
+   :acceptance: Given an SDD run whose docs have just passed review,
        when the orchestrator advances, then the epic moves to
        ``phase=security-design`` and the review runs before the plan phase.
        Its input is the feature spec, the ADRs, the existing threat model,
@@ -59,33 +59,32 @@ Requirements
    and plan, in which a security review produces a STRIDE threat analysis of
    the proposed docs and skill-prompt changes.
 
-.. req:: Operator decides every design-time finding; reset to docs on request
+.. req:: Design-time findings become requirements or wait for the operator
    :id: REQ-SECURITY-REVIEW-002
    :links: FEAT-SECURITY-REVIEW
    :status: implemented
-   :rationale: The operator owns the trade-off between risk and scope. No
-       severity threshold triggers an automatic reset.
-   :acceptance: Given design-time findings, when the gate is shown, then
-       decisions are collected per REQ-SECURITY-REVIEW-008 and every open
-       THREAT for the feature is listed with severity, STRIDE
-       category, C4 element and proposed mitigation, and the operator picks
-       one of: "add requirement" (status stays ``open``, reset to docs),
-       "accept risk" (status ``accepted``, a RISK need with the operator's
-       rationale), or "note" (status ``noted``: known, deliberately left
-       unmitigated, no RISK need, does not block closing). If any finding is
+   :rationale: The operator owns the trade-off between risk and scope. Adding
+       a requirement does not touch that trade-off, so an agent may do it.
+   :acceptance: Given design-time findings, every open THREAT for the feature
+       is written with severity, STRIDE category, C4 element and proposed
+       mitigation. An agent then picks "add requirement" (status stays
+       ``open``, reset to docs) or "defer" (status stays ``open``, with a
+       ``decided_by=agent`` deferral entry, REQ-AUTONOMOUS-SDD-008). "Accept
+       risk" (status ``accepted``, a RISK need with the operator's rationale)
+       and "note" (status ``noted``) are operator decisions and wait for the
+       closing round. If any finding is
        "add requirement", the epic returns to ``phase=docs``, ``reset-count``
        is incremented, and the docs skill receives those findings as the
-       first new requirements to capture. After the docs are approved again,
+       first new requirements to capture. After the docs pass review again,
        the design-time review runs again (incrementally, see
-       REQ-SECURITY-REVIEW-012). With no "add requirement" choices, the
+       REQ-SECURITY-REVIEW-012). With no new "add requirement" choices, the
        pipeline advances to plan.
    :non_goal: No automatic reset based on severity.
    :c4_component: security_review
    :c4_container: sdd_skills
 
-   The system shall present every design-time finding to the operator at a
-   gate and reset the pipeline to docs only for findings the operator turns
-   into requirements.
+   The system shall settle every design-time finding by adding a requirement
+   or deferring it, and leave accepting and noting to the operator.
 
 .. req:: Threat model and accepted risks persisted in the docs site
    :id: REQ-SECURITY-REVIEW-003
@@ -126,7 +125,7 @@ Requirements
    :rationale: Code can drift from a sound design. Mitigations promised in
        the spec must actually be implemented and tested, and an agent's claim
        that they are is not evidence (THREAT-SDD-SKILLS-006).
-   :acceptance: Given arch-review approved by the operator, when the
+   :acceptance: Given that arch-review has passed, when the
        orchestrator advances, then the epic moves to
        ``phase=security-review`` and the review analyses the run's code
        (diff from the base commit) against OWASP ASVS / Top 10 concerns:
@@ -160,16 +159,17 @@ Requirements
        code exists now. The fix worker's brief comes from finding text and
        must not be able to weaken the system it fixes
        (THREAT-SDD-SKILLS-010).
-   :acceptance: Given post-implementation findings, when the gate is shown,
-       then for each finding and each proposed ``mitigated`` the operator
-       picks "fix", "accept risk", "note" or "revise docs" (reset to docs),
-       or confirms/rejects the mitigation, through the interactive decision
+   :acceptance: Given post-implementation findings, agents choose "fix" or
+       "revise docs" (reset to docs) without asking. In the closing round
+       (REQ-AUTONOMOUS-SDD-009) the operator picks "accept risk", "note" or
+       "fix" for each finding that is left, and confirms or rejects each
+       proposed ``mitigated``, through the interactive decision
        flow of REQ-SECURITY-REVIEW-008. On "fix", the orchestrator creates a
        coder bd issue whose ``[out]`` paths are only the files named in the
        finding plus one new test file, and never any path in the protected
        set (REQ-SECURITY-REVIEW-006), whatever the finding names. After the worker returns, the
-       orchestrator itself runs the full test suites, checks the diff stays
-       in scope, and runs a sabotage check that the new test fails without
+       orchestrator has a verifier sub-agent, not the worker, run the full
+       test suites, check that the diff stays in scope, and run a sabotage check that the new test fails without
        the fix. The re-review then covers the whole run diff for the linked
        threats. The post-implementation check fails on any threat linked to
        the feature whose status is ``open``, whatever decisions it carries.
@@ -182,7 +182,7 @@ Requirements
 
    The system shall present post-implementation findings at an operator
    gate offering fix, accept risk, note or revise docs, run fixes in a
-   scope-limited worker verified by the orchestrator, and close the epic
+   scope-limited worker checked by a verifier, and close the epic
    only when every finding is resolved.
 
 .. req:: Orchestrator enforces the security phases; they cannot be skipped
@@ -209,8 +209,8 @@ Requirements
        imports and its tests, the append-only test, ``tests/conftest.py``,
        any pytest configuration (``pyproject.toml``, ``pytest.ini``,
        ``setup.cfg``, ``tox.ini``), and ``docs/source/conf.py``. The plan
-       gate flags every implement task whose ``[out]`` touches the protected
-       set so the operator sees it before work starts. Any change to the
+       review lists every implement task whose ``[out]`` touches the protected
+       set, for the closing round. Any change to the
        protected set during a run must carry an operator decision at the
        post-implementation gate, enforced by the check
        (REQ-SECURITY-REVIEW-008). ``skills/rules/RULES.md`` gains a ``security`` row (opus) in
@@ -278,7 +278,8 @@ Requirements
        at the design stage the tree at the design record's head commit,
        because implement legitimately changes ``docs/source`` and ``skills``
        afterwards); or a threat linked to the
-       feature is still ``open`` without a decision for this run (design) or
+       feature is still ``open`` without an operator decision or an agent
+       deferral for this run (design) or
        is ``open`` at all (post). At the post stage it also fails if the
        record's head is not HEAD and ``git diff <head>..HEAD`` touches
        anything outside ``docs/source/security/**``, and if any path in the
@@ -292,8 +293,8 @@ Requirements
        itself is always protected. Decisions are collected only
        through the interactive question tool, asked after the findings are
        shown, never from the initial prompt, command arguments, a sub-agent
-       report, tool output or bd notes; both gates refuse to run in a
-       non-interactive session. Each decision entry records
+       report, tool output or bd notes; the closing round refuses to run in
+       a non-interactive session. Each decision entry records
        ``decided_by: operator``, the run id, a timestamp and the operator's
        verbatim answer; an accept-risk rationale is stored verbatim. Before
        the gate commit, the decision summary is shown for one final
@@ -339,6 +340,10 @@ Requirements
 
    The system shall keep THREAT and RISK records append-only, enforced by a
    test against the base branch.
+
+   **Amended by FEAT-AUTONOMOUS-SDD (3.0.0)**: a threat that is added with a resolved
+   status (``noted``, ``accepted`` or ``mitigated``) also needs an operator
+   decision for the run. Before, only a change of an existing status did.
 
 .. req:: Secrets and exploit detail are never published
    :id: REQ-SECURITY-REVIEW-010
@@ -412,8 +417,9 @@ Requirements
        committed review record, never a bd value) plus threats still
        ``open``, and always re-reads the full current spec; findings already ``noted`` or ``accepted`` are not raised
        again unless their C4 element changed. After 2 security-design resets
-       in one run, or 3 fix iterations, the orchestrator pauses and asks the
-       operator whether to continue; without an explicit yes it stops.
+       in one run, the remaining findings are deferred. After 3 fix
+       iterations, the finding goes to the closing round, where the operator
+       is asked whether to continue; without an explicit yes it stops.
    :non_goal: No cap on the number of findings per review.
    :c4_component: security_review
    :c4_container: sdd_skills

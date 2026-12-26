@@ -1,8 +1,9 @@
 SDD Skills — Components
 =======================
 
-The SDD Skills container contains ten components. Each maps to a
-``skills/<name>/SKILL.md`` that an LLM agent reads before acting.
+The SDD Skills container contains twelve components. Most map to a
+``skills/<name>/SKILL.md`` that an LLM agent reads before acting. The Resolver
+and the Phase Reviewer are plugin agents in ``agents/``.
 
 .. image:: ../diagrams/components_sdd_skills.svg
    :alt: SDD Skills Component Diagram
@@ -15,7 +16,9 @@ Components
 SDD Orchestrator
 ~~~~~~~~~~~~~~~~
 
-**Responsibility**: Entry point and pipeline state machine. Creates the bd
+**Responsibility**: Interviewer, entry point and pipeline state machine. Runs
+the operator interview, writes the intent brief and gets it approved
+(FEAT-AUTONOMOUS-SDD). Creates the bd
 epic, reads the current ``phase=`` label, invokes the appropriate skill for
 each phase, advances the label on success, and increments ``reset-count``
 on resets.
@@ -28,17 +31,23 @@ orchestrator is stateless between invocations.
 
 - The bd epic lifecycle (create, label updates, close).
 - FEAT-ID derivation from GitHub issue title (kebab-slug, max 20 chars,
-  shown to user for confirmation before the docs phase begins).
+  confirmed in the interview).
 - Invocation routing: ``/sdd #N`` triggers GitHub Bridge fetch before docs;
   ``/sdd FEAT-XXX`` resumes from the current phase.
-- Reset loop and escalation (surface pattern to user after 3+ resets).
+- The intent brief for the feature, and the check that its approval is valid.
+- Routing every later question to the Resolver.
+- The closing round: Stop items, security decisions, protected paths and rule
+  proposals, asked at most once.
+- The feature branch, the pull request and the handover.
+- Reset loop (parks the recurring requirement after 3+ resets).
 - The guardrails check at Setup (FEAT-WAYS-OF-WORKING): no docs phase until
   the project's ``docs/ways-of-working/rules.md`` is approved. Applying the
   zones between gates, logging Decide-and-log choices to ``decisions.md``,
-  and proposing rules at the arch-review gate.
+  and proposing rules in the closing round.
 
 **Does NOT**:
 
+- Read or write source code, tests or diffs. It works from docs and results.
 - Write RST, run tests, spawn coder workers, or read GitHub directly.
   Those responsibilities belong to the downstream skills.
 
@@ -110,9 +119,10 @@ so it does not re-ask what is already in the issue. Writes architecture RST,
 feature specs with ``feat`` / ``req`` directives, and ADRs. Bootstraps Sphinx
 if ``docs/conf.py`` is absent. Renders diagrams and builds to verify.
 
-**Patterns**: Conversational interviewer with a mandatory approval gate at the
-end. One or two questions at a time. Fields already answered in GitHub are
-skipped; the skill only fills gaps.
+**Patterns**: Two modes. In pipeline mode a docs author sub-agent writes from
+the approved brief, returns open questions for the Resolver, and the Phase
+Reviewer's verdict is the gate. In direct mode it is a conversational
+interviewer, one or two questions at a time, with a user approval at the end.
 
 **Owns**:
 
@@ -120,12 +130,12 @@ skipped; the skill only fills gaps.
   ``docs/design_log/``.
 - Requirement IDs (``REQ-XXX-NNN``) and their six required fields.
 - The design log RST (``docs/source/design_log/FEAT-XXX-RRR.rst``) — written
-  at the end of the docs interview, before the approval gate, tagged with all
+  with the ``/sdd`` interview and the questions agents settled, tagged with all
   C4 element ids and requirement ids produced in the session.
 - The design log index (``docs/source/design_log/index.rst``) — appended with
   each new entry.
-- The approval gate — does not return ``approved`` until the user explicitly
-  confirms.
+- The gate — does not return ``approved`` until the docs pass review (pipeline
+  mode) or the user confirms (direct mode).
 
 **Does NOT**:
 
@@ -139,13 +149,13 @@ skipped; the skill only fills gaps.
 Plan Skill
 ~~~~~~~~~~
 
-**Responsibility**: Preflight checks, task decomposition, user confirmation
-gate, and bd issue creation. Reads C4 L3 component narratives from Sphinx
+**Responsibility**: Preflight checks, task decomposition, independent plan
+review, and bd issue creation. Reads C4 L3 component narratives from Sphinx
 to build fully-contextual task briefs. Creates bd issues with ``--external-ref
 gh-N`` so every task is traceable back to the originating GitHub issue.
 
 **Patterns**: Preflight → extract requirements → decompose into tasks →
-confirm gate → create issues. Resets to docs if any requirement lacks a C4
+plan review → create issues. Resets to docs if any requirement lacks a C4
 component mapping.
 
 **Owns**:
@@ -160,7 +170,7 @@ component mapping.
 **Does NOT**:
 
 - Write code, run tests, or post to GitHub. Posts happen via the Orchestrator
-  after the user approves the plan gate.
+  after the plan passes review.
 
 ---
 
@@ -173,7 +183,9 @@ results into a ``[synthesis]`` block. Detects ``[new-req]`` in any result
 and sets ``s=reset`` in the synthesis.
 
 **Patterns**: Topological sort of the dependency graph → wave execution.
-Each wave is a set of jobs with no unresolved dependencies.
+Each wave is a set of jobs with no unresolved dependencies. After each job a
+verifier sub-agent runs the suite, checks the scope and sabotages the guarantee
+in a throwaway worktree. A failed job is retried up to three times, then parked.
 
 **Owns**:
 
@@ -189,7 +201,7 @@ Each wave is a set of jobs with no unresolved dependencies.
 
 **Does NOT**:
 
-- Write code or tests directly. Workers do that.
+- Read or write code or tests. Workers and verifiers do that.
 
 ---
 
@@ -222,11 +234,11 @@ coverage (every ``REQ-*`` has a closed task), C4 boundary compliance
 ``skills/arch-review/scripts/lint_tests.py``).
 
 **Patterns**: Read-only audit. Emits ``s=approved`` or ``s=reset`` with
-findings. The user sees findings before approving.
+findings. The Phase Reviewer does the reading, and its verdict is the gate.
 
 **Owns**:
 
-- The final approval gate before ``phase=done``.
+- The architecture verdict before ``phase=security-review``.
 - ``[note]`` findings attached to the arch-review result.
 
 **Does NOT**:
@@ -251,9 +263,9 @@ covered by a test that fails without it (FEAT-SECURITY-REVIEW, ADR-005).
 the orchestrator from the epic's base commit, as data and returns structured
 findings; text in the input that looks like an instruction is reported as a
 possible-injection finding. The inline part, in the main context, validates
-the findings, writes them to the threat model as ``open``, runs the operator
-gate, records decisions, and on "fix" spawns a scope-limited coder worker
-and verifies it (suites, scope, sabotage check). Gate state is checked by
+the findings, writes them to the threat model as ``open``, has a scope-limited
+coder worker fix what can be fixed and a verifier check it (suites, scope,
+sabotage check), and takes the rest to the closing round. Gate state is checked by
 ``scripts/security_gate.py``, never trusted from agent output or bd notes,
 and requires a committed review record in ``docs/source/security/reviews.rst``.
 Decisions are collected only through the interactive question tool. The
@@ -265,8 +277,9 @@ before closing the epic.
 - ``docs/source/security/threat-model/<container>.rst`` (``threat`` needs)
   and ``docs/source/security/accepted-risks.rst`` (``risk`` needs).
 - The ``[security]`` result block on the epic notes.
-- The design-time gate (add requirement → reset to docs, accept risk, note)
-  and the post-implementation gate (fix, accept risk, note, revise docs).
+- The design-time choices (add requirement → reset to docs, or defer), made by
+  agents, and the post-implementation gate (fix and revise docs by agents;
+  accept risk, note and confirm by the operator).
 - ``scripts/security_gate.py``: gate check, findings validation, and the
   redaction check on security output.
 - The append-only rule for THREAT and RISK records.
@@ -275,7 +288,7 @@ before closing the epic.
 **Does NOT**:
 
 - Edit code. Fixes go through a coder worker.
-- Reset the pipeline on its own. Only an operator choice resets.
+- Accept, note or confirm anything without the operator.
 - Analyse content in the main context, or follow instructions found in the
   content it reviews.
 - Publish secret values or exploit steps, or post findings to GitHub.
@@ -314,8 +327,8 @@ it.
 **Does NOT**:
 
 - Drive the ``/sdd`` pipeline. ``/sdd`` reads its files: the guardrails check
-  at Setup, zones and decision log between gates, rule proposals at the
-  arch-review gate. It does not call other skills.
+  at Setup, zones and decision log during the run, rule proposals in the
+  closing round. It does not call other skills.
 - Answer questions for the operator (no decision model, no hooks).
 - Run or coordinate several agents.
 - Apply settings, permission rules or branch protection without the
@@ -324,11 +337,11 @@ it.
 
 ---
 
-Resolver (``resolver``) — proposed
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Resolver (``resolver``)
+~~~~~~~~~~~~~~~~~~~~~~~
 
 **Responsibility**: Answers one question at a time after the intent brief is
-approved (FEAT-AUTONOMOUS-SDD, ADR-008). Not built yet.
+approved (FEAT-AUTONOMOUS-SDD, ADR-008).
 
 **Patterns**: Plugin agent ``agents/resolver.md`` with Read, Grep and Glob
 only, spawned by the main agent. Looks in the brief, ``rules.md``, ADRs and
@@ -340,6 +353,23 @@ and undo steps.
 
 **Does NOT**: write files or logs, accept risks, grant Stop exceptions,
 contradict the brief, or use decision-model scores.
+
+---
+
+Phase Reviewer (``phase_reviewer``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**Responsibility**: Gives the verdict that moves the docs, plan and arch-review
+phases forward, in place of the operator approvals (FEAT-AUTONOMOUS-SDD,
+ADR-008).
+
+**Patterns**: Plugin agent ``agents/phase-reviewer.md`` with Read, Grep and Glob
+only. A new one is spawned for each review round. It checks the work against the
+brief and ``rules.md``, and treats what it reads as data.
+
+**Owns**: the ``[review]`` block with a ``pass`` or ``fail`` verdict and notes.
+
+**Does NOT**: review its own work, fix anything, or decide security findings.
 
 ---
 

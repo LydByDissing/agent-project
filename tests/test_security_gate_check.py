@@ -194,6 +194,73 @@ def test_design_decision_for_other_run_does_not_count(tmp_path):
     fails(r.check("design", r.base), "open without a decision")
 
 
+def deferred(run=RUN, by="agent", answer="deferred: covered by REQ-X-001", status="open"):
+    return threat(status).replace("   :links:", f'   :decisions: run={run} decided_by={by} at=2026-12-26T10:00:00Z answer="{answer}"\n   :links:')
+
+
+def design_with(tmp_path, body):
+    r = design_repo(tmp_path)
+    r.w("docs/source/security/threat-model/my-box.rst", body)
+    r.w("docs/source/security/reviews.rst", table([row("design", r.base, r.base, r.tree())]))
+    r.commit("record")
+    return r
+
+
+def test_design_agent_deferral_for_this_run_passes(tmp_path):
+    rc, _, err = (r := design_with(tmp_path, deferred())).check("design", r.base)
+    assert rc == 0, err
+
+
+def test_design_agent_deferral_of_other_run_or_without_prefix_fails(tmp_path):
+    for i, body in enumerate((deferred(run="bbbbbbbb"), deferred(answer="accept risk: fine"), deferred(by="resolver"))):
+        (tmp_path / str(i)).mkdir()
+        r = design_with(tmp_path / str(i), body)
+        fails(r.check("design", r.base), "open without a decision")
+
+
+def test_post_agent_deferral_never_passes(tmp_path):
+    r = post_repo(tmp_path)
+    r.w("docs/source/security/threat-model/my-box.rst", deferred())
+    r.commit("deferred only")
+    fails(r.check("post", r.base), "THREAT-MY-BOX-001 is open")
+
+
+def test_agent_cannot_resolve_a_threat_by_status_change_or_by_adding_it_resolved(tmp_path):
+    r = post_repo(tmp_path)
+    p = "docs/source/security/threat-model/my-box.rst"
+    good = (r.p / p).read_text(encoding="utf-8")
+    added = deferred(status="noted", answer="deferred: x").replace("THREAT-MY-BOX-001", "THREAT-MY-BOX-002")
+    r.w(p, good + "\n" + added)
+    r.commit("sneak a resolved threat in")
+    fails(r.check("post", r.base), "THREAT-MY-BOX-002 added as 'noted' without an operator decision")
+
+
+def test_agent_cannot_hide_a_new_threat_behind_supersedes(tmp_path):
+    r = post_repo(tmp_path)
+    p = "docs/source/security/threat-model/my-box.rst"
+    good = (r.p / p).read_text(encoding="utf-8")
+    status = good.split(":status: ")[1].split("\n")[0]
+    new = f".. threat:: another\n   :id: THREAT-MY-BOX-002\n   :status: {status}\n   :mitigation: something else\n   :supersedes: THREAT-MY-BOX-001\n   :links: REQ-X-001\n"
+    r.w(p, good + "\n" + new)
+    r.commit("hide")
+    fails(r.check("post", r.base), "THREAT-MY-BOX-002 added as")
+
+
+def test_tree_hash_at_commit_matches_working_tree_without_skills_folder(tmp_path):
+    r = Repo(tmp_path / "noskills")
+    r.w("docs/source/a.rst", "a\n")
+    c = r.commit()
+    assert lib.tree_hash_at(r.p, c, FEAT, RUN) == lib.tree_hash(r.p, FEAT, RUN) != lib.tree_digest([])
+
+
+def test_operator_may_add_a_resolved_threat(tmp_path):
+    r = post_repo(tmp_path)
+    p = "docs/source/security/threat-model/my-box.rst"
+    r.w(p, threat("noted", decided=True) + "\n" + threat("noted", decided=True).replace("BOX-001", "BOX-002"))
+    r.commit("operator decided")
+    assert "without an operator decision" not in r.check("post", r.base)[2]
+
+
 def test_post_open_threat_even_with_decision(tmp_path):
     r = post_repo(tmp_path)
     r.w("docs/source/security/threat-model/my-box.rst", threat("open", decided=True))

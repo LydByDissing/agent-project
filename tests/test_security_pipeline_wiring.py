@@ -172,7 +172,7 @@ def test_gate_default_list_not_used_when_rules_present(tmp_path):
 def test_readme_pipeline_and_security_section():
     t = rd("README.md")
     sec = sect(t, "Security review", 2)
-    assert has(sec, r"security-design", r"security-review", r"two operator pauses", r"protected set")
+    assert has(sec, r"security-design", r"security-review", r"Only you can accept a risk", r"closing round", r"protected set")
     assert "security-review/" in t
 
 

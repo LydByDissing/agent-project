@@ -4,16 +4,18 @@
 title Component Diagram: SDD Skills Container
 
 Container_Boundary(skills, "SDD Skills") {
-    Component(orch, "SDD Orchestrator", "sdd/SKILL.md", "Entry point. Creates bd epic,\ndrives phase loop, handles resets.\nDerives FEAT-ID from GitHub issue.")
+    Component(orch, "SDD Orchestrator", "sdd/SKILL.md", "Interviews the operator, gets the\nbrief approved, drives phase loop.\nReads docs only. Closing round + PR.")
     Component(gh_bridge, "GitHub Bridge", "Invoked by orch + docs", "Fetches issue body + comments\n(with timestamps). Posts comments.\nCloses issues. Moves Project cards.\nUpdates issue description.")
     Component(docs_skill, "Docs Skill", "docs/SKILL.md", "C4 interview (L1–L3).\nWrites RST + sphinx-needs directives.\nBootstraps Sphinx site. Renders diagrams.\nBuilds + verifies docs.")
-    Component(plan_skill, "Plan Skill", "plan/SKILL.md", "Preflight checks. Decomposes\nrequirements into bd tasks.\nCreates bd issues with DSL briefs.\nConfirm gate before issue creation.")
-    Component(conductor, "Conductor", "conductor/SKILL.md", "Wave-based worker spawner.\nOrders workers by dependency graph.\nCollects synthesis block. Detects resets.")
+    Component(plan_skill, "Plan Skill", "plan/SKILL.md", "Preflight checks. Decomposes\nrequirements into bd tasks.\nCreates bd issues with DSL briefs.\nPlan review before issue creation.")
+    Component(conductor, "Conductor", "conductor/SKILL.md", "Wave-based worker spawner.\nOrders workers by dependency graph.\nVerifier per job. Detects resets.")
     Component(implement, "Implement", "implement/SKILL.md", "Coder, tester, reviewer workers.\nWrite code + tests. Must pass tests.\nSurface new requirements as [new-req].")
-    Component(sec_review, "Security Review", "security-review/SKILL.md", "STRIDE threat model at design time.\nOWASP code review after arch-review.\nOperator gate per finding. Opus.")
+    Component(sec_review, "Security Review", "security-review/SKILL.md", "STRIDE threat model at design time.\nOWASP code review after arch-review.\nAgents fix; operator owns risk. Opus.")
     Component(wow, "Ways of Working", "ways-of-working/SKILL.md", "User-invoked. start → brief,\nwork in zones, review handover,\nlearn rules. Plain Markdown.")
     Component(scorer, "Decision Scorer", "scripts/wow_decider.py", "Async hook scores decisions.md\nentries with a local model.\nRecord only; evaluate rankings.")
-    Component(arch_review, "Arch-Review", "arch-review/SKILL.md", "REQ coverage check. C4 boundary\nvalidation. ADR compliance. Test\nquality sensors. Approval gate.")
+    Component(arch_review, "Arch-Review", "arch-review/SKILL.md", "REQ coverage check. C4 boundary\nvalidation. ADR compliance. Test\nquality sensors. Reviewer verdict.")
+    Component(resolver, "Resolver", "agents/resolver.md", "Answers questions after the brief\nis approved. Read-only. Opus.")
+    Component(phase_reviewer, "Phase Reviewer", "agents/phase-reviewer.md", "Verdict on docs, plan and\narch-review. Read-only. Opus.")
 }
 
 ContainerDb(beads_db, "Beads DB", "SQLite/Dolt", "")
@@ -30,6 +32,9 @@ Rel(orch, arch_review, "invoke arch-review phase", "")
 Rel(orch, sec_review, "invoke security-design\nand security-review phases", "")
 Rel(sec_review, docs_site, "write threat model +\naccepted risks (RST)", "file I/O")
 Rel(sec_review, beads_db, "[security] result on epic;\nfix issues", "bd CLI")
+Rel(orch, resolver, "questions after the brief", "Agent tool")
+Rel(orch, phase_reviewer, "docs, plan and arch-review\nfor a verdict", "Agent tool")
+Rel(resolver, project_wow, "reads brief and rules", "Read")
 Rel(orch, beads_db, "create epic, track phase label", "bd CLI")
 Rel(docs_skill, docs_site, "write RST, build HTML", "file I/O + make html")
 Rel(docs_skill, gh_bridge, "receives GitHub context\nas interview brief", "")

@@ -57,6 +57,7 @@ Append to `docs/ways-of-working/decisions.md`. Never rewrite an entry; only the
 - Confidence: high|medium|low
 - To undo: <exact steps>
 - Zone: decide|stop
+- Decided by: main|resolver     (in `/sdd` runs; never the operator)
 - Status: open|closed          (Zone: stop entries only; new entries start open)
 - Reviewed: pending|agreed|corrected (...)
 - Brief: <path or epic id>
