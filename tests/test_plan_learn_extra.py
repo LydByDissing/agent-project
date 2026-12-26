@@ -257,7 +257,7 @@ class TestPlanSkillLessonStep:
     def test_render_step_uses_plugin_root_path(self):
         sec = step_section(plan_text(), "5b")
         assert re.search(
-            r'python3?\s+"\$\{CLAUDE_PLUGIN_ROOT\}/skills/docs/scripts/generate_diagrams\.py"\s+--dir\s+"\$CLAUDE_PROJECT_DIR/learn"',
+            r'bash "\$\{CLAUDE_PLUGIN_ROOT\}/scripts/py\.sh"\s+"\$\{CLAUDE_PLUGIN_ROOT\}/skills/docs/scripts/generate_diagrams\.py"\s+--dir\s+"\$CLAUDE_PROJECT_DIR/learn"',
             sec,
         )
 

@@ -99,7 +99,7 @@ with a local model. It never changes what agents do and agents never read the sc
   only; you build and start it, see `decider/README.md`).
 - A `PostToolUse` hook (`scripts/wow_decider.py hook`, async, 300 s) scores new
   entries within a time budget that grows with the number of entries.
-- Commands: `python3 scripts/wow_decider.py score` and `... evaluate`.
+- Commands: `bash scripts/py.sh scripts/wow_decider.py score` and `... evaluate`.
 - Output: `scores.jsonl`, `decider.log`, `.decider-state` next to the log. Review
   reports only one line, `Scoring failures: N`.
 
@@ -219,16 +219,25 @@ Plan reads them to produce fully-contextual bd task briefs.
 
 ## Getting started
 
-```bash
-# Install docs dependencies
-pip install -r docs/requirements.txt   # sphinx, furo, sphinx-needs
+Needs Python 3.11 or newer, [bd](https://github.com/gastownhall/beads) 0.49 or newer
+and a git repository with at least one commit. On Windows, also Git for Windows. `gh`
+is needed for pull requests and Java for rendering diagrams.
 
-# Bootstrap a new project's docs site (idempotent)
-python skills/docs/scripts/bootstrap_sphinx.py
-
-# Start a feature: interview, brief, then autonomous to a PR
+```
 /sdd FEAT-AUTH
 ```
+
+The first run in a project checks what is missing: the docs site, the issue tracker and
+the ignore rules. It shows the list, asks once, and adds it in a commit of its own. A
+site made by an older version is completed the same way. Existing text is not changed.
+
+To check a project without starting a run, from a clone of this repo:
+
+```bash
+bash scripts/py.sh scripts/preflight.py --repo <project>
+```
+
+If the plugin finds the wrong Python, set `SDD_PYTHON` to the path of the right one.
 
 ## Project layout
 

@@ -1,7 +1,3 @@
-<!-- [origin ref=llm-dsl-5db req=REQ-DESIGN-CHAT-001,REQ-DESIGN-CHAT-002,REQ-AUTONOMOUS-SDD-005,REQ-AUTONOMOUS-SDD-007 c4=sdd_skills/docs_skill]
-  [intent]Docs Skill instruction set; Step 5b implements design log RST authoring (REQ-001) and C4 element tagging (REQ-002).[/intent]
-[/origin] -->
-
 ---
 name: docs
 description: >
@@ -13,13 +9,17 @@ description: >
   Called autonomously by the sdd skill; can also be invoked directly.
 ---
 
+<!-- [origin ref=llm-dsl-5db req=REQ-DESIGN-CHAT-001,REQ-DESIGN-CHAT-002,REQ-AUTONOMOUS-SDD-005,REQ-AUTONOMOUS-SDD-007 c4=sdd_skills/docs_skill]
+  [intent]Docs Skill instruction set; Step 5b implements design log RST authoring (REQ-001) and C4 element tagging (REQ-002).[/intent]
+[/origin] -->
+
 # Docs Skill
 
 Guides architects and developers through structured documentation of a system
 or feature. Produces a Sphinx site with C4 diagrams and sphinx-needs
 requirements. All content is written in **reStructuredText (.rst)**.
 
-Read `skills/rules/RULES.md` before starting.
+Read `${CLAUDE_PLUGIN_ROOT}/skills/rules/RULES.md` before starting.
 
 ---
 
@@ -66,31 +66,27 @@ has been interviewed and has approved the brief, so do not ask them anything:
 
 ## Step 1 — Bootstrap
 
-Check whether `./docs/source/conf.py` exists. If not, run:
+In a `/sdd` run, sdd did this at Setup, so only check that it reports nothing.
 
 ```bash
-python3 <skill-path>/scripts/bootstrap_sphinx.py
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/docs/scripts/bootstrap_sphinx.py" --repo "$CLAUDE_PROJECT_DIR" --check
 ```
 
-The bootstrap script creates:
-- `docs/source/` — all RST files and `conf.py`
-- `docs/Makefile` — uses `SOURCEDIR = source` and `docs/.venv/bin/sphinx-build`
-- `docs/.venv` — isolated Python venv with all Sphinx dependencies installed
-- `docs/requirements.txt` — pinned dependency list
+It lists what the docs site lacks and changes nothing. If something is missing, show
+the list and ask before you add it. In pipeline mode, return to sdd instead. After a
+yes, run the same command without `--check`. It creates or adds:
 
-No system-level pip installs are needed or used.
+- `docs/source/`: `conf.py` and all RST files, including the security and knowledge pages
+- in an older `conf.py`, a marked block at the end for the threat and risk records
+- `docs/.venv`: a Python environment with the packages in `docs/requirements.txt`
+- `docs/Makefile`, for use by hand, and the ignore rules for local files
 
-Keep any pages in `docs/source/knowledge/`, written before the site existed. Add
-`knowledge/index` to a toctree in `docs/source/index.rst` when that index exists.
+It never changes existing text. Commit what it added on its own. Nothing is installed
+outside `docs/.venv`. Show its `warn` lines to the user.
 
-If `./docs/source/conf.py` already exists, verify `sphinx_needs` is in
-`extensions`. If not, add it and add the `needs_types` and `needs_fields`
-blocks from the bootstrap script's `CONF_PY` template. Also check that
-`docs/.venv` exists; if not, create it:
-
-```bash
-python3 -m venv docs/.venv && docs/.venv/bin/pip3 install -r docs/requirements.txt -q
-```
+When you add a component page, add `components/<container-name>` to the toctree in
+`docs/source/architecture/index.rst`. When you render the context or container
+diagram, replace the literal block in its page with the image.
 
 ---
 
@@ -329,7 +325,9 @@ SHOW_LEGEND()
 @enduml
 ```
 
-RST page: `./docs/source/architecture/components/<container-name>.rst`
+RST page: `./docs/source/architecture/components/<container-name>.rst`. Give each
+component its own heading underlined with `~`, as `Name (``component_id``)`. The security
+gate reads the component ids from those headings and rejects findings about others.
 
 **Write the component narrative section with care.** This is what plan reads to
 populate `[component]` in bd tasks. For each component include:
@@ -365,7 +363,7 @@ Rel_Assignment(tn_server, ac_app, "hosts")
 ## Step 5 — Render Diagrams
 
 ```bash
-python3 <skill-path>/scripts/generate_diagrams.py
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/docs/scripts/generate_diagrams.py"
 ```
 
 PlantUML is resolved automatically in this order:
@@ -453,7 +451,7 @@ context. It exists so rationale is not lost across resets and sessions.
 ## Step 6 — Build Verify
 
 ```bash
-cd docs && make html 2>&1 | tail -30
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/docs/scripts/bootstrap_sphinx.py" --repo "$CLAUDE_PROJECT_DIR" --build 2>&1 | tail -30
 ```
 
 Common failures:
@@ -463,7 +461,8 @@ Common failures:
 | `toctree contains reference to nonexistent document` | Add file or remove from toctree |
 | `image file not readable` | Run `generate_diagrams.py` |
 | `Title underline too short` | Underline must be ≥ title length |
-| `Unknown directive type "req"` | `sphinxcontrib.needs` not in extensions |
+| `Unknown directive type "req"` | `sphinx_needs` not in extensions |
+| `Unknown directive type "threat"` | Run Step 1, `conf.py` lacks the security block |
 | `Duplicate ID` | IDs must be unique across all RST files |
 
 Report the output path on success: `docs/_build/html/index.html`
@@ -550,6 +549,9 @@ notified so the reset counter is incremented on the epic.
     │       ├── containers.puml / containers.svg
     │       ├── components_<name>.puml / .svg
     │       └── archimate_<view>.puml / .svg
+    ├── security/                            # threat model, accepted risks, reviews
+    ├── knowledge/                           # researched topics, one page each
+    ├── design_log/                          # one page per run
     └── specs/
         ├── index.rst                        # Traceability matrix (needtable)
         ├── features/

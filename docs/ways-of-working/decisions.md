@@ -343,3 +343,68 @@ Append-only. Only the Reviewed: and Status: fields of an entry change.
 - Rule used: none
 - Reviewed: pending
 - Brief: docs/ways-of-working/briefs/2026-12-26-knowledge-bank.md
+
+### 2026-12-26 Start the code index server through git on Windows and Linux
+- ID: 2026-12-26-10
+- Chose: mcp-servers.json starts `git`, which runs the launcher with its own bash
+- Instead of: `bash` directly, or leaving it off on Windows
+- Why: Windows may find the bash of WSL first, which does not see the Python on Windows; tried from a normal folder and from a repo
+- Confidence: medium
+- To undo: put `bash` and the launcher path back in mcp-servers.json
+- Zone: decide
+- Decided by: main
+- Rule used: none
+- Reviewed: pending
+- Brief: docs/ways-of-working/briefs/2026-12-26-new-projects.md
+
+### 2026-12-26 Old settings are shown, not changed
+- ID: 2026-12-26-11
+- Chose: a too low sphinx-needs line and an untouched example decision are shown as warnings
+- Instead of: changing them during setup
+- Why: the operator approved adding missing parts, not changing existing text
+- Confidence: high
+- To undo: let bootstrap_sphinx.py edit them
+- Zone: decide
+- Decided by: main
+- Rule used: none
+- Reviewed: pending
+- Brief: docs/ways-of-working/briefs/2026-12-26-new-projects.md
+
+### 2026-12-26 Header lines on line 1 also for sdd, docs and conductor
+- ID: 2026-12-26-12
+- Chose: the header first, the origin comment after it
+- Instead of: leaving three skills without a readable header
+- Why: Claude Code reads the header only on line 1; as a result Claude can now also suggest or start these skills itself
+- Confidence: medium
+- To undo: add `disable-model-invocation: true` to the header of skills/sdd/SKILL.md
+- Zone: decide
+- Decided by: main
+- Rule used: none
+- Reviewed: pending
+- Brief: docs/ways-of-working/briefs/2026-12-26-new-projects.md
+
+### 2026-12-26 Shell scripts keep Linux line endings
+- ID: 2026-12-26-13
+- Chose: a rule for *.sh in this repo's .gitattributes
+- Instead of: no rule
+- Why: helps when a Windows checkout is used from WSL or a container; Git's own bash accepts both
+- Confidence: high
+- To undo: remove the two lines from .gitattributes
+- Zone: decide
+- Decided by: main
+- Rule used: none
+- Reviewed: pending
+- Brief: docs/ways-of-working/briefs/2026-12-26-new-projects.md
+
+### 2026-12-26 The default branch is remembered in git config
+- ID: 2026-12-26-14
+- Chose: preflight stores it as sdd.defaultBranch in the project's .git/config
+- Instead of: working it out again on every call
+- Why: once a feature branch exists it cannot be worked out when the branch is not called main or master and there is no remote
+- Confidence: high
+- To undo: git config --unset sdd.defaultBranch, and drop remember_branch in scripts/preflight.py
+- Zone: decide
+- Decided by: main
+- Rule used: none
+- Reviewed: pending
+- Brief: docs/ways-of-working/briefs/2026-12-26-new-projects.md

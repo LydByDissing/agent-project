@@ -93,8 +93,8 @@ class TestManifests:
     def test_mcp_config_points_at_the_launcher(self):
         mcp = json.loads((ROOT / "mcp-servers.json").read_text())
         args = mcp["mcpServers"]["codegraph"]["args"]
-        assert args[0].endswith("scripts/codegraph_launch.py")
-        assert "${CLAUDE_PLUGIN_ROOT}" in args[0]
+        assert args[-1].endswith("scripts/codegraph_launch.py")
+        assert "${CLAUDE_PLUGIN_ROOT}" in args[-1]
 
     def test_no_root_mcp_json_shadowing_the_plugin_config(self):
         # A root .mcp.json would also load project-scoped, where

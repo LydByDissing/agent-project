@@ -431,8 +431,8 @@ def test_skill_states_mismatch_means_unapproved_and_diff_shown():
 
 
 def test_one_liners_match_specified_commands_exactly():
-    assert brief_cmd() == "sed '/^## Open questions/,$d' <file> | grep -v '^Approved:' | sha256sum"
-    assert rules_cmd() == "grep -v '^Approved:' <file> | sha256sum"
+    assert brief_cmd() == r"""awk '{sub(/\r$/,"")}1' <file> | sed '/^## Open questions/,$d' | grep -v '^Approved:' | sha256sum"""
+    assert rules_cmd() == r"""awk '{sub(/\r$/,"")}1' <file> | grep -v '^Approved:' | sha256sum"""
 
 
 # --- checker behaviour -------------------------------------------------------------------------

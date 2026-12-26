@@ -13,6 +13,7 @@ import math
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -244,7 +245,7 @@ DESIGN_LOG_REL = "docs/source/design_log"
 DEFAULT_PROTECTED = (
     "docs/source/security/**", "skills/**", ".claude/**", ".claude-plugin/**", "agents/**", "hooks/**",
     "mcp-servers.json", "scripts/security_gate.py", "tests/conftest.py", "pyproject.toml", "pytest.ini",
-    "setup.cfg", "tox.ini", "docs/source/conf.py",
+    "setup.cfg", "tox.ini", "docs/source/conf.py", "docs/ways-of-working/rules.md",
 )
 SEC_PREFIX = SECURITY_REL + "/"
 BOOTSTRAP_LINE = "gate script unverified (bootstrap)"
@@ -254,7 +255,7 @@ SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
 def git(repo: Path, *args: str) -> tuple[int, str]:
-    r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+    r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
     return r.returncode, r.stdout
 
 
@@ -288,14 +289,20 @@ def tree_skip(rel: str, feat: str, run: str) -> bool:
     return rel.endswith(".pyc") or "__pycache__" in rel.split("/") or rel.startswith(f"{SECURITY_REL}/") or is_log(rel, feat, run)
 
 
-def tree_digest(items: list[tuple[str, bytes]]) -> str:
+def norm_eol(data: bytes) -> bytes:
+    """Git may check text out with Windows line endings. They must not change a hash."""
+    return data if b"\0" in data[:8000] else data.replace(b"\r\n", b"\n")
+
+
+def tree_digest(items: list[tuple[str, bytes]], raw: bool = False) -> str:
+    """raw is the form used before 3.2.0. It only differs for text stored with Windows line endings."""
     h = hashlib.sha256()
     for rel, data in sorted(items):
-        h.update(f"{rel}\0{hashlib.sha256(data).hexdigest()}\n".encode())
+        h.update(f"{rel}\0{hashlib.sha256(data if raw else norm_eol(data)).hexdigest()}\n".encode())
     return h.hexdigest()
 
 
-def tree_hash(repo: Path, feat: str, run: str) -> str:
+def tree_hash(repo: Path, feat: str, run: str, raw: bool = False) -> str:
     items: list[tuple[str, bytes]] = []
     for top in ("docs/source", "skills"):
         for dp, dns, fns in os.walk(repo / top):
@@ -304,10 +311,10 @@ def tree_hash(repo: Path, feat: str, run: str) -> str:
                 rel = p.relative_to(repo).as_posix()
                 if not tree_skip(rel, feat, run):
                     items.append((rel, p.read_bytes()))
-    return tree_digest(items)
+    return tree_digest(items, raw)
 
 
-def tree_hash_at(repo: Path, commit: str, feat: str, run: str) -> str:
+def tree_hash_at(repo: Path, commit: str, feat: str, run: str, raw: bool = False) -> str:
     tops = [t for t in ("docs/source", "skills") if git(repo, "cat-file", "-e", f"{commit}:{t}")[0] == 0]
     items: list[tuple[str, bytes]] = []
     if tops:
@@ -318,7 +325,7 @@ def tree_hash_at(repo: Path, commit: str, feat: str, run: str) -> str:
             for m in tf.getmembers():
                 if m.isfile() and not tree_skip(m.name, feat, run):
                     items.append((m.name, tf.extractfile(m).read()))
-    return tree_digest(items)
+    return tree_digest(items, raw)
 
 
 def parse_protected(text: str) -> list[str]:
@@ -365,11 +372,13 @@ def load_epic(bd_json: str | None, epic: str) -> dict:
         raw = Path(bd_json).read_text(encoding="utf-8")
     else:
         env_cmd = shlex.split(os.environ.get(BD_CMD_ENV, ""))
-        r = subprocess.run([*env_cmd, epic] if env_cmd else ["bd", "show", epic, "--json"], capture_output=True, text=True)
+        r = subprocess.run([*env_cmd, epic] if env_cmd else [shutil.which("bd") or "bd", "show", epic, "--json"], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode != 0:
             raise ValueError(f"bd show {epic} failed: {r.stderr.strip()}")
         raw = r.stdout
     val = json.loads(raw)
+    if isinstance(val, dict) and "data" in val and "labels" not in val:  # bd JSON envelope
+        val = val["data"]
     if isinstance(val, list):
         val = val[0] if val else None
     if not isinstance(val, dict):
@@ -481,8 +490,10 @@ def run_check(repo: Path, docs: Path, feat: str, stage: str, epic_id: str, main:
             if stage == "design" and not dc:
                 errs.append(f"design record head {rec_head(rec)!r} is not a commit; cannot compute its tree hash")
             else:
-                cur_h = tree_hash_at(repo, dc, feat, run) if dc else tree_hash(repo, feat, run)
-                if want != cur_h:
+                def current(raw: bool) -> str:
+                    return tree_hash_at(repo, dc, feat, run, raw) if dc else tree_hash(repo, feat, run, raw)
+                cur_h = current(False)
+                if want != cur_h and want != current(True):
                     errs.append(f"tree sha256 differs from review record ({want[:12]} recorded, {cur_h[:12]} {'at design head' if dc else 'current'})")
     lt = linked_threats(data, feat)
     errs += [f"threat {t['opts'].get('id')} has no REQ link; counted as belonging to {feat}" for t in lt if not has_req_link(t)]
@@ -535,7 +546,7 @@ def reexec_base(repo: Path, base: str, argv: list[str]) -> int:
             print(f"ERROR cannot create worktree at base {base[:8]}", file=sys.stderr)
             return 1
         env = {**os.environ, REEXEC_ENV: "1"}
-        return subprocess.run(["python3", "-I", str(wt / "scripts" / "security_gate.py"), *argv], env=env).returncode
+        return subprocess.run([sys.executable, "-I", str(wt / "scripts" / "security_gate.py"), *argv], env=env).returncode
     finally:
         git(repo, "worktree", "remove", "--force", str(wt))
         git(repo, "worktree", "prune")

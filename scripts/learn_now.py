@@ -4,7 +4,6 @@
 
 import argparse
 import contextlib
-import fcntl
 import http.client
 import json
 import os
@@ -16,6 +15,10 @@ import tempfile
 import time
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from portable_lock import lock_nb  # noqa: E402
 
 PLUGIN = Path(__file__).resolve().parent.parent
 SERVER_JS = PLUGIN / "learn-app" / "server.js"
@@ -51,12 +54,13 @@ def _now_path(proj: Path) -> Path:
 def _lock(proj: Path):
     d = proj / SDD_DIR
     d.mkdir(parents=True, exist_ok=True)
-    fd = os.open(d, os.O_RDONLY)
+    # Windows cannot open a folder, so it locks a file in it.
+    fd = os.open(d / ".lock", os.O_RDWR | os.O_CREAT, 0o600) if os.name == "nt" else os.open(d, os.O_RDONLY)
     try:
         end = time.monotonic() + LOCK_WAIT_S
         while True:
             try:
-                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                lock_nb(fd)
                 break
             except BlockingIOError:
                 if time.monotonic() >= end:
@@ -72,7 +76,7 @@ def _read_now(proj: Path) -> dict:
     if not p.exists():
         return {}
     try:
-        return json.loads(p.read_text())
+        return json.loads(p.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
         raise ValueError(f"{p} is not valid JSON ({e})") from None
 
@@ -93,12 +97,12 @@ def _write_now(proj: Path, doc: dict) -> None:
 
 def _ensure_gitignore(proj: Path) -> None:
     gi = proj / ".gitignore"
-    text = gi.read_text() if gi.exists() else ""
+    text = gi.read_text(encoding="utf-8") if gi.exists() else ""
     if GITIGNORE_LINE in [ln.strip() for ln in text.splitlines()]:
         return
     if text and not text.endswith("\n"):
         text += "\n"
-    gi.write_text(text + GITIGNORE_LINE + "\n")
+    gi.write_text(text + GITIGNORE_LINE + "\n", encoding="utf-8")
 
 
 def _norm_jobs(raw: object) -> list[dict]:

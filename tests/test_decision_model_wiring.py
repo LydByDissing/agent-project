@@ -24,7 +24,7 @@ EXPECTED_HOOK = {
     "matcher": "Edit|Write|Bash",
     "hooks": [{
         "type": "command",
-        "command": 'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wow_decider.py" hook',
+        "command": 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/wow_decider.py" hook',
         "async": True,
         "timeout": 300,
     }],
@@ -55,7 +55,7 @@ def test_session_start_unchanged():
     ss = _hooks()["SessionStart"]
     assert ss == [{"matcher": "*", "hooks": [{
         "type": "command",
-        "command": 'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/codegraph_session_start.py"',
+        "command": 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/codegraph_session_start.py"',
         "timeout": 10,
     }]}]
     assert set(_hooks()) == {"SessionStart", "PostToolUse"}
@@ -331,7 +331,7 @@ def _review_step() -> str:
 def test_skill_review_step_uses_failures_command_with_since():
     step = _review_step()
 
-    assert 'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wow_decider.py" failures --since' in step
+    assert 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/wow_decider.py" failures --since' in step
     assert "`Scoring failures: N`" in step
 
 

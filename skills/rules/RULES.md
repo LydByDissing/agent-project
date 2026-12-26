@@ -16,7 +16,7 @@ Read only the sections relevant to your role:
 | arch-review | DSL → Result format, [origin] Header, bd Commands |
 | security-review | Protected set, [security] block, Review exclusions |
 
-Every role also reads `skills/rules/CODEGRAPH.md` — how to query the project's
+Every role also reads `CODEGRAPH.md`, next to this file — how to query the project's
 code graph instead of grepping for structural facts.
 
 ---
@@ -402,7 +402,7 @@ alternatives, reference docs of external findings, a design log of measurements,
 files, and bd issues with full `[why]` blocks.
 
 **Search those before a web search or a question to the user.** Topic pages in
-`docs/source/knowledge/` are part of that record (procedure: `skills/rules/KNOWLEDGE.md`). Re-deriving an answer that is
+`docs/source/knowledge/` are part of that record (procedure: `KNOWLEDGE.md`, next to this file). Re-deriving an answer that is
 already written down wastes effort and can reach a *different* answer than the record, which leaves
 the project holding two contradicting truths. Observed both ways in one feature: an instrument was
 catalogued because a probe happened to verify it, while the frozen policy file **explicitly rejected

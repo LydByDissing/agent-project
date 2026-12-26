@@ -16,3 +16,4 @@ and what alternatives were rejected.
    adr-007-local-sycl-decision-container
    adr-008-autonomous-pipeline
    adr-009-knowledge-bank
+   adr-010-portable-setup

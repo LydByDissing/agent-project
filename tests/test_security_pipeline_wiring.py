@@ -18,7 +18,7 @@ pytestmark = pytest.mark.doc_contract
 
 PIPELINE = "docs → security-design → plan → implement → arch-review → security-review → done"
 PHASES = ("docs", "security-design", "plan", "implement", "arch-review", "security-review", "done")
-GATE_RE = r'python3 "\$\{CLAUDE_PLUGIN_ROOT\}/scripts/security_gate\.py" check'
+GATE_RE = r'bash "\$\{CLAUDE_PLUGIN_ROOT\}/scripts/py\.sh" "\$\{CLAUDE_PLUGIN_ROOT\}/scripts/security_gate\.py" check'
 PROTECTED = [
     "scripts/security_gate_lib.py", "hooks/**", ".claude-plugin/**", "mcp-servers.json", "tests/conftest.py",
     "pyproject.toml", "pytest.ini", "setup.cfg", "tox.ini", "docs/source/conf.py", "agents/**", "skills/**",
@@ -138,9 +138,10 @@ def test_plan_flags_protected_out_and_no_inherit_labels():
     t = rd("skills", "plan", "SKILL.md")
     gate = t[t.index("## Step 4"): t.index("## Step 5 ")]
     assert has(gate, r"Protected paths", r"\[out\]", r"Protected set", r"RULES\.md")
-    creates = re.findall(r"^\w+=\$\(bd create [^\n]*", t, re.M)
+    creates = [c for c in re.findall(r"^\w+=\$\(bd create [^\n]*", t, re.M) if "--help" not in c]
     assert len(creates) >= 3
-    assert all("--no-inherit-labels" in c for c in creates)
+    assert all("$NO_INHERIT" in c for c in creates)
+    assert has(t, r"NO_INHERIT=\$\(bd create --help[^\n]*--no-inherit-labels")
 
 
 def test_rules_protected_model_dsl_exclusions():
@@ -252,7 +253,7 @@ def test_neg_gate_lib_ignores_unlisted_path(tmp_path):
 def gate_run_ok(t: str) -> bool:
     s = sect(t, "Running the gate check", 4)
     order = re.search(r"base-path.*?HEAD `check`", s, re.S)
-    differs = has(s, r"`differs`", r"git worktree add", r"python3 -I", r"git worktree remove --force",
+    differs = has(s, r"`differs`", r"git worktree add", r"py\.sh\" -I", r"git worktree remove --force",
                   r"also when the run\s+fails", r"as well as from the HEAD run")
     absent = has(s, r"`absent`", r"gate script unverified \(bootstrap\)", r"operator")
     return bool(order and differs and absent)
@@ -302,7 +303,7 @@ def test_resume_notes_design_hash_at_record_head():
 def test_neg_gate_run_missing_pieces():
     t = sdd()
     assert gate_run_ok(t)
-    assert not gate_run_ok(t.replace("python3 -I", "python3"))
+    assert not gate_run_ok(t.replace('py.sh" -I', 'py.sh"'))
     assert not gate_run_ok(t.replace("gate script unverified (bootstrap)", "n/a"))
     assert not gate_run_ok(t.replace("`base-path` first", "x").replace("base-path", "x"))
     assert not gate_run_ok(t.replace("git worktree remove --force", "rm -rf"))

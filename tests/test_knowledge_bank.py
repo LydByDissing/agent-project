@@ -124,8 +124,8 @@ def run_page_check(project: Path) -> subprocess.CompletedProcess:
         pytest.skip("bash not available")
     cmd = re.search(r"```bash\n(cd \"\$CLAUDE_PROJECT_DIR\"\n.*?)```", kb(), re.S).group(1)
     script = project / "check.sh"
-    script.write_text(cmd.replace("python3 ", f'"{Path(sys.executable).as_posix()}" '), encoding="utf-8", newline="\n")
-    env = {**os.environ, "CLAUDE_PROJECT_DIR": project.as_posix(), "CLAUDE_PLUGIN_ROOT": ROOT.as_posix(), "PYTHONUTF8": "1"}
+    script.write_text(cmd, encoding="utf-8", newline="\n")
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": project.as_posix(), "CLAUDE_PLUGIN_ROOT": ROOT.as_posix(), "PYTHONUTF8": "1", "SDD_PYTHON": Path(sys.executable).as_posix()}
     return subprocess.run([bash, script.as_posix()], capture_output=True, text=True, encoding="utf-8", env=env)
 
 
@@ -152,7 +152,7 @@ def test_secret_check_scans_the_project_and_not_the_plugin(tmp_path):
 
 
 def gate_commands(t: str) -> list[str]:
-    return re.findall(r'python3 "(?:\$GATE|\$\{CLAUDE_PLUGIN_ROOT\}/scripts/security_gate\.py)" [^\n]*', t)
+    return re.findall(r'bash "\$\{CLAUDE_PLUGIN_ROOT\}/scripts/py\.sh" "(?:\$GATE|\$\{CLAUDE_PLUGIN_ROOT\}/scripts/security_gate\.py)" [^\n]*', t)
 
 
 def without_project(t: str) -> list[str]:
@@ -163,7 +163,7 @@ def test_every_documented_gate_command_names_the_project():
     texts = [skill("sdd"), skill("security-review"), kb()]
     assert sum(len(gate_commands(t)) for t in texts) >= 8
     assert [c for t in texts for c in without_project(t)] == []
-    assert without_project('python3 "$GATE" tree-hash --feature "$F" --run "$R"')
+    assert without_project('bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "$GATE" tree-hash --feature "$F" --run "$R"')
 
 
 @pytest.mark.parametrize("bad", [

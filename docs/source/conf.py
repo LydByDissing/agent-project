@@ -46,21 +46,29 @@ import logging
 
 
 class _SecurityWarnings(logging.Handler):
-    def __init__(self):
+    def __init__(self, srcdir):
         super().__init__(logging.WARNING)
         self.hits = []
+        self.folder = str(srcdir).replace("\\", "/").rstrip("/").lower() + "/security/"
 
     def emit(self, record):
-        loc = str(getattr(record, "location", "") or "")
+        loc = getattr(record, "location", None) or ""
+        if isinstance(loc, tuple):  # (page, line), before Sphinx turns it into a path
+            loc = loc[0] or ""
+        elif not isinstance(loc, str):
+            from sphinx.util.logging import get_node_location
+
+            loc = get_node_location(loc) or ""
+        loc = loc.replace("\\", "/")
         msg = record.getMessage()
-        if "security/" in loc or "security/" in msg or loc.startswith("security"):
+        if loc.startswith("security/") or self.folder in f"{loc} {msg}".replace("\\", "/").lower():
             self.hits.append(f"{loc}: {msg}")
 
 
 def setup(app):
     from sphinx.errors import ExtensionError
 
-    h = _SecurityWarnings()
+    h = _SecurityWarnings(app.srcdir)
     logging.getLogger("sphinx").addHandler(h)
 
     def fail(app, exc):

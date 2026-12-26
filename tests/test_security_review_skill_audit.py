@@ -701,7 +701,8 @@ def test_every_shell_variable_is_defined_or_input():
     used = set()
     for b in fences(t, "bash"):
         used |= set(re.findall(r"\$\{?([A-Z][A-Z_]+)\}?", b))
-    defined = set(re.findall(r"^\s*(?:export\s+)?\(?\s*([A-Z][A-Z_]*)=", t, re.M)) | {"FEAT_ID", "RUN_ID", "EPIC_ID", "STAGE", "CLAUDE_PROJECT_DIR", "CLAUDE_PLUGIN_ROOT"}
+    defined = set(re.findall(r"^\s*(?:export\s+)?\(?\s*([A-Z][A-Z_]*)=", t, re.M)) | {"FEAT_ID", "RUN_ID", "EPIC_ID", "STAGE", "MAIN_BRANCH", "CLAUDE_PROJECT_DIR", "CLAUDE_PLUGIN_ROOT"}
+    assert "- `MAIN_BRANCH` —" in t
     defined |= set(re.findall(r"(?:`|\()([A-Z][A-Z_]+)=", t)) | {"PATH"}
     missing = sorted(used - defined)
     known_missing = {"FINDINGS_JSON", "SCRATCH", "N", "IN_BYTES", "TOKENS", "NF", "NOPEN"}
@@ -783,7 +784,7 @@ def coder():
 def test_coder_flag_test_bites_on_unknown_flag(monkeypatch):
     c = coder()
     c.test_every_used_cli_flag_exists()
-    monkeypatch.setattr(c, "text", lambda: text() + '\npython3 "$GATE" validate --feature X --no-such-flag\n')
+    monkeypatch.setattr(c, "text", lambda: text() + '\nbash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "$GATE" validate --feature X --no-such-flag\n')
     with pytest.raises(AssertionError):
         c.test_every_used_cli_flag_exists()
 
@@ -793,7 +794,7 @@ def test_coder_commit_order_test_bites():
     s = c.step(text(), 11)
     c.chk_commit_order(s)
     with pytest.raises(AssertionError):
-        c.chk_commit_order(s.replace('python3 "$GATE" redact-check', "echo skipped"))
+        c.chk_commit_order(s.replace('bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "$GATE" redact-check', "echo skipped"))
 
 
 def test_coder_every_check_has_a_working_control():

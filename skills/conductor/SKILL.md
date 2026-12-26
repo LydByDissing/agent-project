@@ -1,7 +1,3 @@
-<!-- [origin ref=llm-dsl-gu1y.11,llm-dsl-c6zb req=REQ-OPERATOR-EDU-010,REQ-WAYS-OF-WORKING-009,REQ-WAYS-OF-WORKING-010,REQ-WAYS-OF-WORKING-012,REQ-AUTONOMOUS-SDD-006,REQ-AUTONOMOUS-SDD-007,REQ-KNOWLEDGE-BANK-002 c4=sdd_skills/conductor]
-  [intent]Wave-based conductor prompt: spawns worker sub-agents in dependency order, reports wave and job status to the Learn App via scripts/learn_now.py, and returns the synthesis block.[/intent]
-[/origin] -->
-
 ---
 name: conductor
 description: >
@@ -10,6 +6,10 @@ description: >
   results, and returns a [synthesis] block. Called by the sdd skill via the
   plan skill handoff. Not user-invokable directly.
 ---
+
+<!-- [origin ref=llm-dsl-gu1y.11,llm-dsl-c6zb req=REQ-OPERATOR-EDU-010,REQ-WAYS-OF-WORKING-009,REQ-WAYS-OF-WORKING-010,REQ-WAYS-OF-WORKING-012,REQ-AUTONOMOUS-SDD-006,REQ-AUTONOMOUS-SDD-007,REQ-KNOWLEDGE-BANK-002 c4=sdd_skills/conductor]
+  [intent]Wave-based conductor prompt: spawns worker sub-agents in dependency order, reports wave and job status to the Learn App via scripts/learn_now.py, and returns the synthesis block.[/intent]
+[/origin] -->
 
 # Conductor Skill
 
@@ -27,7 +27,7 @@ blocks, changed path names, exit codes and test counts (see "What the main
 agent reads" in the sdd skill). Workers write the code, and verifiers read and
 test it.
 
-Read `skills/rules/RULES.md` before starting (DSL format reference).
+Read `${CLAUDE_PLUGIN_ROOT}/skills/rules/RULES.md` before starting (DSL format reference).
 
 ---
 
@@ -82,13 +82,13 @@ using the worker prompt below:
 - Before spawning a wave, publish it to the Learn App (fire and forget; never
   wait on it, and ignore its output unless it is an error line):
   ```bash
-  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/learn_now.py" wave --project "$CLAUDE_PROJECT_DIR" \
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/learn_now.py" wave --project "$CLAUDE_PROJECT_DIR" \
     --run "$RUN_ID" --wave N --jobs '[{"id":"<bd_id>","title":"<bd title>","topics":["<topic>"]}, ...]'
   ```
   `topics` is the job's `topics=` attribute as a list (empty list if absent);
   `title` comes from `bd show <bd_id>`.
 - When each worker returns, report it the same way:
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/learn_now.py" job --project "$CLAUDE_PROJECT_DIR" --id <bd_id> --status done|failed`
+  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/learn_now.py" job --project "$CLAUDE_PROJECT_DIR" --id <bd_id> --status done|failed`
 - Use the `model` attribute from the job entry as the sub-agent `model`
 - Set `subagent_type` to the job's `role` (coder | tester | reviewer) if a
   matching agent type exists; otherwise use the default and put the role in
@@ -97,7 +97,7 @@ using the worker prompt below:
 
 Crash recovery: if a wave stalls, run:
 ```bash
-bd list --label "run=$RUN_ID" --status open
+bd list --label "run=$RUN_ID" --status open --limit 0
 ```
 Re-spawn the stuck job's worker with the same bd_id — the worker re-reads
 the issue and resumes or writes `s=blocked`. Skip issues with a `parked=` label.

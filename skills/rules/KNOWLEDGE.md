@@ -153,7 +153,7 @@ PAGES=$(find docs/source/knowledge -name '*.rst')
 HITS=$(grep -nHE '(^|[[:space:]])\.\.([[:space:]]|$)|:[A-Za-z0-9_.:+-]+:`|`:[A-Za-z]|[^`[:space:]]`_|\|[^|]+\||<[A-Za-z/!]' $PAGES </dev/null); RC=$?
 printf '%s\n' "$HITS" | grep -vE '^docs/source/knowledge/index\.rst:[0-9]+:\.\. toctree::$|^$'   # must print nothing
 [ $RC -le 1 ] || echo "markup check did not run"
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/security_gate.py" redact-check --paths docs/source/knowledge --repo "$CLAUDE_PROJECT_DIR"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/security_gate.py" redact-check --paths docs/source/knowledge --repo "$CLAUDE_PROJECT_DIR"
 ```
 
 `CLAUDE_PLUGIN_ROOT` is the plugin folder this file was read from, two levels above

@@ -43,6 +43,9 @@ orchestrator is stateless between invocations.
   proposals, asked at most once.
 - The feature branch, the pull request and the handover.
 - Reset loop (parks the recurring requirement after 3+ resets).
+- The preflight at Setup (``scripts/preflight.py``, FEAT-NEW-PROJECTS): lists
+  what the project lacks, asks once, and adds it in a separate commit.
+- The Python launcher ``scripts/py.sh``, used by hooks and skill commands.
 - The guardrails check at Setup (FEAT-WAYS-OF-WORKING): no docs phase until
   the project's ``docs/ways-of-working/rules.md`` is approved. Applying the
   zones between gates, logging Decide-and-log choices to ``decisions.md``,
@@ -284,7 +287,8 @@ before closing the epic.
   agents, and the post-implementation gate (fix and revise docs by agents;
   accept risk, note and confirm by the operator).
 - ``scripts/security_gate.py``: gate check, findings validation, and the
-  redaction check on security output.
+  redaction check on security output. File hashes ignore line endings
+  (ADR-010).
 - The append-only rule for THREAT and RISK records.
 - The protected set (defined in RULES.md) that fix workers may never write.
 
