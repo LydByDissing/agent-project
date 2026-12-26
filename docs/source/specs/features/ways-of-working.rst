@@ -453,3 +453,5 @@ Requirements
    The system shall act in the Stop zone only under an exception the
    operator granted in their own words.
 
+   **Amended by FEAT-AUTONOMOUS-SDD (3.0.0)**: a verbatim operator quote in the
+   approved brief is also an exception, as far as the quote goes.

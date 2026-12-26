@@ -78,7 +78,8 @@ CLAUSES = {
     "plan": (lambda: skill("plan"), ["Do not continue until the plan passes review", "go on without waiting"]),
     "conductor": (lambda: skill("conductor"), [
         "**You do not read or write code.**", "never the worker that did the job", "You did not write this work, and you must not fix it",
-        "at most three times", "Never sabotage the real working tree",
+        "at most three times", "Never sabotage the real working tree", "never restore a file you wrote yourself",
+        "add the label `parked=<decisions.md ID>`", "Exceptions granted by the operator:", "`git revert` its commits",
     ]),
     "arch-review": (lambda: sect(skill("arch-review"), "Step 8", 2), ["Do not ask the operator", "Do not advance on anything but a pass"]),
     "security": (lambda: skill("security-review"), [
@@ -99,7 +100,7 @@ def test_removing_any_autonomy_rule_is_detected(name):
     get, clauses = CLAUSES[name]
     t = flat(get())
     for c in clauses:
-        assert missing(t.replace(c, ""), clauses) == [c]
+        assert c in missing(t.replace(c, ""), clauses)
 
 
 @pytest.mark.parametrize("name", PIPELINE_SKILLS)

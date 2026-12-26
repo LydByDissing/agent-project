@@ -600,11 +600,6 @@ def has_deferral(n: dict, run: str) -> bool:
     return any(e.get("run") == run and e.get("decided_by") == "agent" and e.get("answer", "").startswith("deferred:") for e in decision_entries(n))
 
 
-def restates(n: dict, needs: dict) -> bool:
-    old = needs.get(n["opts"].get("supersedes", "").strip())
-    return old is not None and all(n["opts"].get(k, "") == old["opts"].get(k, "") for k in ("status", "stride", "c4_scope", "mitigation", "links"))
-
-
 def review_key(r: dict) -> tuple:
     return (r.get("run"), r.get("stage"), r.get("review"))
 
@@ -631,7 +626,7 @@ def append_only_errs(old: dict, new: dict, run: str, since: str) -> list[str]:
         f"threat {nid} added as {n['opts'].get('status', '')!r} without an operator decision for run {run} {tag}"
         for nid, n in new["needs"].items()
         if nid not in old["needs"] and n["type"] == "threat" and not is_open(n)
-        and not restates(n, new["needs"]) and not has_op_decision(n, run)
+        and not has_op_decision(n, run)
     ]
     now = {review_key(r): r for r in new["reviews"]}
     for r in old["reviews"]:

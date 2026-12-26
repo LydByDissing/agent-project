@@ -121,7 +121,7 @@ Run first whenever `rules.md` is missing, lacks `## Zones` or `## Enforcement`,
 or has no valid `Approved:` line. `start` and `work` call it. When the check
 passes, say nothing and go on.
 
-1. Draft at most 10 rules from code, linter config, CLAUDE.md and git history.
+1. Have a sub-agent draft at most 10 rules from code, linter config, CLAUDE.md and git history.
    Cover coding and testing guidelines, architecture constraints and preferred
    technology.
    Show each as a quoted proposal marked `(guess)` with its source.

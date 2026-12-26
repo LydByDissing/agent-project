@@ -382,7 +382,8 @@ check, and nothing here lets an agent grant a Stop exception.
 
 The docs, plan and arch-review phases advance on a verdict instead of an
 operator approval. Spawn `agent-project:phase-reviewer` with the phase, the
-brief, `rules.md`, the files and the skill's checklist. It must not be an agent
+brief, `rules.md`, the files, the skill's checklist, the parked list and the
+exceptions the operator granted. It must not be an agent
 that produced any of the work.
 
 - `pass`: advance.
@@ -664,8 +665,10 @@ Everything only the operator can decide is asked here:
    `Reviewed: agreed ("<verbatim>")`. Approved rules go into `rules.md`, which
    is then re-approved: the new `Approved:` line replaces the old one. That also
    accepts the change to this protected path. A Stop item the operator declines gets
-   `Reviewed: corrected ("<verbatim>")` and `Status: closed`, and its requirement
-   is taken out of the feature's docs.
+   `Reviewed: corrected ("<verbatim>")` and `Status: closed`. Its requirement stays
+   in the docs, not marked implemented, with the note "Declined by the operator in
+   run <id>", so that threats linked to it still count. Commit everything now,
+   so that the next workers and verifiers start from a clean tree.
    Corrected decisions are marked and fixed.
 5. Finish the work the answers unblocked: build a new `[exec]` block from the
    unblocked `parked=` issues, and run the conductor, arch-review and a delta
@@ -673,8 +676,10 @@ Everything only the operator can decide is asked here:
    the requirement implemented. Do not open a second round. Anything new that needs
    the operator stays open and makes this an unfinished run.
 6. Write the handover (`review` format in ways-of-working) in the brief and
-   finish the design log. Commit both **before** the security-review skill
-   writes its final review record: the post check rejects later changes to them.
+   finish the design log. Commit them with `decisions.md`, `rules.md` and all
+   requirement edits, and check that `git status --porcelain` prints nothing,
+   **before** the security-review skill writes its final review record: the post
+   check rejects later changes to them.
 
 If the operator does not answer, or AskUserQuestion is missing or fails, decide
 nothing on their behalf. Finish as an unfinished run.

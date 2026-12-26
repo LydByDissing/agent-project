@@ -479,7 +479,8 @@ git worktree remove --force "$WT"
 git status --porcelain     # must print nothing for the real tree
 ```
 
-Record the evidence in the threat body (patch text trimmed to the changed
+Collect the results for all threats first, because writing evidence makes the tree
+dirty. Then write it and commit. Record the evidence in the threat body (patch text trimmed to the changed
 lines) with `:evidence:`-style prose; the status change happens only after the
 operator confirms in step 7.
 
