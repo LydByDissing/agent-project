@@ -21,6 +21,7 @@ SessionStart hook is what tells the user how to install it.
 import json
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -114,6 +115,8 @@ def main(argv=None):
 
     # Index the project the session was opened in, whatever cwd we inherited.
     os.chdir(root)
+    if os.name == "nt":  # exec would detach the server from this process and its pipes
+        return subprocess.call(args, env=srv_env(cfg))
     os.execve(binary, args, srv_env(cfg))
 
 

@@ -5,7 +5,6 @@
 import argparse
 import contextlib
 import io
-import fcntl
 import hashlib
 import http.client
 import json
@@ -19,6 +18,10 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from portable_lock import lock_nb  # noqa: E402
 
 WOW = Path("docs") / "ways-of-working"
 MAX_RUN = 50
@@ -501,7 +504,7 @@ def run(root: Path, now: float, mode: str, env=None) -> tuple:
         return 0, 0, 0
     lk = os.open(wow / ".decider-state.lock", os.O_WRONLY | os.O_CREAT, 0o600)
     try:
-        fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        lock_nb(lk)
     except OSError:
         os.close(lk)
         return 0, 0, 0
