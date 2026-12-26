@@ -1,19 +1,27 @@
-# [origin ref=llm-dsl-5db req=REQ-DESIGN-CHAT-003 c4=sdd_skills/docs_skill]
-#   [intent]Bootstrap script that creates the Sphinx documentation site structure with design log support[/intent]
-# [/origin]
-
 #!/usr/bin/env python3
+# [origin ref=llm-dsl-5db,run-956e3267 req=REQ-DESIGN-CHAT-003,REQ-NEW-PROJECTS-001,REQ-NEW-PROJECTS-002,REQ-NEW-PROJECTS-005 c4=sdd_skills/docs_skill]
+#   [intent]Creates the Sphinx documentation site for a project, lists what an older site is missing, adds only that, and builds the site.[/intent]
+#   [inv]Existing text is never changed: files are created when absent, and otherwise only appended to.[/inv]
+# [/origin]
 """Bootstrap a Sphinx + sphinx-needs documentation site in ./docs/ for SDD projects.
 
 Creates the full structure for C4 architecture diagrams and sphinx-needs
-requirements (features, requirements, ADRs). Idempotent: safe to run multiple
-times. Skips files that already exist.
+requirements (features, requirements, ADRs) and the security records. Safe to
+run multiple times: it adds what is missing and never changes existing text.
+
+    bootstrap_sphinx.py           create the site, or add what is missing
+    bootstrap_sphinx.py --check   list what is missing, change nothing (exit 3)
+    bootstrap_sphinx.py --build   build the site to docs/_build/html
 
 Also creates docs/.venv and installs docs/requirements.txt into it so Sphinx
 never touches the system Python.
 """
 
+import argparse
 import json
+import os
+import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -58,10 +66,80 @@ needs_id_regex = "^(FEAT|REQ|ADR)-[A-Z0-9-]+"
 needs_default_layout = "clean"
 '''
 
+SECURITY_MARK = "# --- agent-project: security records ---"
+
+# Appended to every conf.py that lacks it, so new and older sites get the same code.
+SECURITY_CONF = SECURITY_MARK + '''
+# Added by the plugin. Adds to the settings above and overrides none of them.
+import logging as _logging
+import re as _re
+
+_sec_types = [
+    dict(directive="threat", title="Threat", prefix="THREAT-", color="#F2B8B5", style="node"),
+    dict(directive="risk", title="Accepted Risk", prefix="RISK-", color="#F7D9A8", style="node"),
+]
+_types = globals().get("needs_types", [])
+if isinstance(_types, dict):
+    needs_types = {**{t["directive"]: {k: v for k, v in t.items() if k != "directive"} for t in _sec_types}, **_types}
+else:
+    needs_types = list(_types) + [t for t in _sec_types if t["directive"] not in {x["directive"] for x in _types}]
+
+_sec_fields = {
+    "c4_scope": "Space-separated component/container ids, or 'system'",
+    "stride": "Threat: STRIDE category (S, T, R, I, D, E)",
+    "mitigation": "Threat: how it is mitigated, or why not",
+    "run": "Risk: SDD run id in which the risk was accepted",
+    "decided_by": "Threat/Risk: who decided (must be 'operator')",
+    "severity": "Threat: severity (crit, high, med, low)",
+    "decisions": "Threat: append-only operator decision entries",
+    "supersedes": "Threat/Risk: id of the record this one replaces",
+}
+needs_fields = {
+    **{k: {"schema": {"type": "string"}, "default": "", "description": v} for k, v in _sec_fields.items()},
+    **globals().get("needs_fields", {}),
+}
+
+_id_regex = globals().get("needs_id_regex", "^[A-Z0-9_]{5,}")
+if not all(_re.match(_id_regex, i) for i in ("THREAT-A-001", "RISK-001")):
+    needs_id_regex = f"(?:{_id_regex})|^(THREAT|RISK)-[A-Z0-9-]+"
+
+
+class _SecurityWarnings(_logging.Handler):
+    def __init__(self):
+        super().__init__(_logging.WARNING)
+        self.hits = []
+
+    def emit(self, record):
+        loc = str(getattr(record, "location", "") or "").replace("\\\\", "/")
+        msg = record.getMessage()
+        if "security/" in loc or "security/" in msg.replace("\\\\", "/"):
+            self.hits.append(f"{loc}: {msg}")
+
+
+_setup_before = globals().get("setup")
+
+
+def setup(app):
+    """Fail the build on warnings in the security pages, so no record is lost silently."""
+    from sphinx.errors import ExtensionError
+
+    meta = _setup_before(app) if _setup_before else None
+    h = _SecurityWarnings()
+    _logging.getLogger("sphinx").addHandler(h)
+
+    def fail(app, exc):
+        _logging.getLogger("sphinx").removeHandler(h)
+        if exc is None and h.hits:
+            raise ExtensionError("warnings in docs/source/security/**:\\n" + "\\n".join(h.hits))
+
+    app.connect("build-finished", fail)
+    return meta
+'''
+
 REQUIREMENTS_TXT = '''\
 sphinx>=7.0
 furo
-sphinx-needs>=2.0
+sphinx-needs>=7.0
 sphinx-autobuild
 '''
 
@@ -102,6 +180,18 @@ INDEX_RST = '''\
    specs/index
 
 .. toctree::
+   :maxdepth: 2
+   :caption: Security
+
+   security/index
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Knowledge Bank
+
+   knowledge/index
+
+.. toctree::
    :maxdepth: 1
    :caption: Design Log
 
@@ -125,11 +215,13 @@ Architecture diagrams follow the `C4 model <https://c4model.com>`_ and
 `PlantUML <https://plantuml.com>`_ and pre-rendered to SVG.
 
 Requirements are tracked with `sphinx-needs <https://sphinx-needs.com>`_ using
-three directive types:
+five directive types:
 
 - ``.. feat::`` — a user-facing feature (groups requirements)
 - ``.. req::`` — a single requirement belonging to a feature
 - ``.. adr::`` — an architecture decision record
+- ``.. threat::`` — a threat found by a security review
+- ``.. risk::`` — a risk the operator accepted
 '''
 
 ARCH_INDEX_RST = '''\
@@ -162,10 +254,12 @@ System Context
 The system context diagram shows the system in scope and its relationships
 with users and external systems.
 
-.. image:: diagrams/context.svg
-   :alt: System Context Diagram
-   :align: center
-   :width: 100%
+Once ``diagrams/context.puml`` is filled in and rendered, show it here::
+
+   .. image:: diagrams/context.svg
+      :alt: System Context Diagram
+      :align: center
+      :width: 100%
 
 Elements
 --------
@@ -203,10 +297,12 @@ Containers
 The container diagram zooms into the system boundary and shows the major
 deployable units: applications, services, and data stores.
 
-.. image:: diagrams/containers.svg
-   :alt: Container Diagram
-   :align: center
-   :width: 100%
+Once ``diagrams/containers.puml`` is filled in and rendered, show it here::
+
+   .. image:: diagrams/containers.svg
+      :alt: Container Diagram
+      :align: center
+      :width: 100%
 
 Elements
 --------
@@ -353,81 +449,193 @@ and what alternatives were rejected.
 
 '''
 
-FEATURE_EXAMPLE_RST = '''\
-Example Feature
-===============
+SECURITY_INDEX_RST = '''\
+Security
+========
 
-.. note::
+The threat model and the risks the operator has accepted. Both are written by
+the security review of a ``/sdd`` run: once for the design and once for the
+code. ``threat-model/index`` has one page per container.
 
-   This is an example. Replace with real feature content.
-   Copy this file to ``docs/source/specs/features/<feature-name>.rst``.
+.. toctree::
+   :maxdepth: 2
 
-.. feat:: Example Feature
-   :id: FEAT-EXAMPLE
-   :status: draft
-
-   One paragraph describing the feature from the user\'s perspective.
-   What problem does it solve? Who benefits?
-
-Requirements
-------------
-
-.. req:: Example requirement
-   :id: REQ-EXAMPLE-001
-   :links: FEAT-EXAMPLE
-   :status: draft
-   :rationale: Why this requirement exists — the business driver.
-   :acceptance: Given X, when Y, then Z (testable, measurable).
-   :non_goal: What this requirement explicitly does not cover.
-   :c4_component: component_id
-   :c4_container: container_id
-
-   The system shall [behaviour]. Written as a falsifiable statement of
-   observable system behaviour.
+   threat-model/index
+   accepted-risks
+   reviews
 '''
 
-ADR_EXAMPLE_RST = '''\
-ADR-001: Example Decision
-=========================
+THREAT_INDEX_RST = '''\
+Threat Model
+============
 
-.. adr:: Example Decision
-   :id: ADR-001
-   :status: accepted
-   :c4_scope: system
+One page per container. Threats are ``threat`` needs with the id
+``THREAT-<CONTAINER>-NNN``. They are never changed or deleted. A new record
+replaces an old one.
 
-   **Context**: Describe the situation and forces at play.
+.. toctree::
+   :maxdepth: 1
 
-   **Decision**: State the decision clearly.
-
-   **Rationale**: Why this option over the alternatives?
-
-   **Consequences**: What becomes easier or harder as a result?
-
-   **Alternatives considered**:
-
-   - Option A — rejected because …
-   - Option B — rejected because …
-
-.. note::
-
-   ``c4_scope``: space-separated list of C4 component or container ids this
-   decision applies to. Use ``system`` for decisions that apply everywhere.
-   Examples: ``auth_service``, ``backend auth_service``, ``system``.
 '''
+
+ACCEPTED_RISKS_RST = '''\
+Accepted Risks
+==============
+
+Risks the operator chose to accept, as ``risk`` needs with the reason given at
+the time.
+'''
+
+# The header names the columns for the gate script. The first row only keeps the
+# table valid while there are no reviews: the script skips rows without a run id.
+REVIEWS_RST = '''\
+Security Reviews
+================
+
+One row per security review. The gate script reads this table, so keep the header
+as it is and only add rows. ``-`` means no value.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Run
+     - Stage
+     - Review
+     - Base
+     - Range
+     - Tree
+     - Protected
+     - Findings
+     - Outcome
+   * - no reviews yet
+     - \\-
+     - \\-
+     - \\-
+     - \\-
+     - \\-
+     - \\-
+     - \\-
+     - \\-
+'''
+
+KNOWLEDGE_INDEX_RST = '''\
+Knowledge Bank
+==============
+
+What agents have researched, one page per topic. These pages are evidence.
+Decisions are in the specs, ADRs and design log.
+
+.. toctree::
+   :maxdepth: 1
+
+'''
+
+IGNORES = ("docs/.venv/", "docs/_build/", ".sdd/")
+
+# Needed by every run, also in a site made by an older version.
+NEEDED_PAGES = {
+    "security/index.rst": SECURITY_INDEX_RST,
+    "security/threat-model/index.rst": THREAT_INDEX_RST,
+    "security/accepted-risks.rst": ACCEPTED_RISKS_RST,
+    "security/reviews.rst": REVIEWS_RST,
+    "knowledge/index.rst": KNOWLEDGE_INDEX_RST,
+    "design_log/index.rst": DESIGN_LOG_INDEX_RST,
+}
+NEEDED_LINKS = {"security/index": "Security", "knowledge/index": "Knowledge Bank", "design_log/index": "Design Log"}
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8") if path.exists() else ""
+
+
+def append(path: Path, text: str) -> None:
+    """Add text at the end, in the line ending the file already uses."""
+    old = path.read_bytes() if path.exists() else b""
+    nl = b"\r\n" if b"\r\n" in old else b"\n"
+    sep = b"" if not old or old.endswith(b"\n") else nl
+    path.write_bytes(old + sep + text.encode("utf-8").replace(b"\n", nl))
+
+
+def venv_python(docs: Path) -> Path:
+    for rel in ("Scripts/python.exe", "bin/python"):
+        if (docs / ".venv" / rel).exists():
+            return docs / ".venv" / rel
+    return docs / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+def venv_ready(docs: Path) -> bool:
+    py = venv_python(docs)
+    return py.exists() and subprocess.run([str(py), "-c", "import sphinx, sphinx_needs, furo"], capture_output=True).returncode == 0
+
+
+def conf_complete(text: str) -> bool:
+    words = ("threat", "risk", "stride", "mitigation", "decided_by", "severity", "decisions", "supersedes", "THREAT", "RISK")
+    return SECURITY_MARK in text or all(re.search(rf"\b{w}\b", text) for w in words)
+
+
+def ignored(repo: Path, entry: str) -> bool:
+    git = shutil.which("git")
+    if git and (repo / ".git").exists():
+        r = subprocess.run([git, "-C", str(repo), "check-ignore", "-q", "--no-index", entry + "x"], capture_output=True)
+        return r.returncode == 0
+    return entry in read(repo / ".gitignore").splitlines()
+
+
+def no_ignores(repo: Path) -> list[str]:
+    return [e for e in IGNORES if not ignored(repo, e)]
+
+
+def absent_pages(src: Path) -> list[str]:
+    own_index = read(src / "security" / "index.rst")
+    pages = [p for p in NEEDED_PAGES if not (src / p).exists()]
+    if own_index and "threat-model/index" not in own_index:  # the site lists its threat pages in its own way
+        pages = [p for p in pages if p != "security/threat-model/index.rst"]
+    return pages
+
+
+def unlinked(src: Path) -> list[str]:
+    root = read(src / "index.rst")
+    return [d for d in NEEDED_LINKS if not re.search(rf"^\s+(.*<)?{d}>?\s*$", root, re.M)]
+
+
+def missing(repo: Path) -> list[str]:
+    """What a run needs and the project lacks. Changes nothing."""
+    src = repo / SOURCE_DIR
+    out = []
+    if not (src / "conf.py").exists():
+        out.append("docs/: documentation site (Sphinx) with architecture, specs, security, knowledge and design log pages")
+    else:
+        if not conf_complete(read(src / "conf.py")):
+            out.append("docs/source/conf.py: a marked block at the end, for threat and risk records")
+        out += [f"docs/source/{p}: new page" for p in absent_pages(src)]
+        out += [f"docs/source/index.rst: link to {d}, at the end" for d in unlinked(src)]
+    if not venv_ready(repo / DOCS_DIR):
+        out.append("docs/.venv: Python environment for the docs, with the packages in docs/requirements.txt (download)")
+    return out + [f".gitignore: {e}" for e in no_ignores(repo)]
+
+
+def notes(repo: Path) -> list[str]:
+    """Things worth knowing that this script does not change by itself."""
+    src = repo / SOURCE_DIR
+    out = []
+    m = re.search(r"^sphinx-needs\s*(>=\s*([0-6])(\.\d+)*)?\s*$", read(repo / DOCS_DIR / "requirements.txt"), re.M)
+    if m:
+        out.append("docs/requirements.txt: raise sphinx-needs to >=7.0, needs_fields does not exist in older versions")
+    if ":id: ADR-001" in (t := read(src / "specs" / "adrs" / "adr-001-example.rst")) and "Example Decision" in t:
+        out.append("docs/source/specs/adrs/adr-001-example.rst: example decision that counts for every feature, delete it")
+    return out
 
 
 def setup_venv(docs_dir: Path) -> None:
-    venv_dir = docs_dir / ".venv"
-    if venv_dir.exists():
-        print(f"  skip   {venv_dir}  (already exists)")
+    if venv_ready(docs_dir):
+        print(f"  skip   {docs_dir / '.venv'}  (already complete)")
         return
-    print(f"  create {venv_dir}  (Python venv)")
-    subprocess.run([sys.executable, "-m", "venv", str(venv_dir)], check=True)
-    pip = venv_dir / "bin" / "pip"
+    if not venv_python(docs_dir).exists():
+        print(f"  create {docs_dir / '.venv'}  (Python venv)")
+        subprocess.run([sys.executable, "-m", "venv", str(docs_dir / ".venv")], check=True)
     req = docs_dir / "requirements.txt"
     print(f"  pip install -r {req} (into venv) ...")
-    subprocess.run([str(pip), "install", "-r", str(req), "-q"], check=True)
-    print(f"  venv ready: {venv_dir}")
+    subprocess.run([str(venv_python(docs_dir)), "-m", "pip", "install", "-r", str(req), "-q", "--disable-pip-version-check"], check=True)
 
 
 def write_if_missing(path: Path, content: str) -> None:
@@ -435,7 +643,7 @@ def write_if_missing(path: Path, content: str) -> None:
         print(f"  skip   {path}  (already exists)")
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content)
+    path.write_text(content, encoding="utf-8", newline="\n")
     print(f"  create {path}")
 
 
@@ -443,20 +651,57 @@ def detect_project_name() -> str:
     cwd = Path.cwd()
     for candidate in [cwd / "pyproject.toml", cwd / "setup.cfg"]:
         if candidate.exists():
-            for line in candidate.read_text().splitlines():
+            for line in read(candidate).splitlines():
                 if line.startswith("name"):
                     parts = line.split("=", 1)
                     if len(parts) == 2:
                         return parts[1].strip().strip('"').strip("'")
     pkg = cwd / "package.json"
     if pkg.exists():
-        data = json.loads(pkg.read_text())
+        data = json.loads(read(pkg))
         if "name" in data:
             return data["name"]
     return cwd.name
 
 
-def main() -> None:
+def add(repo: Path) -> None:
+    """Create the site, or add only what missing() lists."""
+    cwd = Path.cwd()
+    os.chdir(repo)
+    try:
+        if (SOURCE_DIR / "conf.py").exists():
+            if not conf_complete(read(SOURCE_DIR / "conf.py")):
+                append(SOURCE_DIR / "conf.py", "\n\n" + SECURITY_CONF)
+                print(f"  append {SOURCE_DIR / 'conf.py'}")
+            for d in unlinked(SOURCE_DIR):
+                append(SOURCE_DIR / "index.rst", f"\n.. toctree::\n   :maxdepth: 2\n   :caption: {NEEDED_LINKS[d]}\n\n   {d}\n")
+                print(f"  append {SOURCE_DIR / 'index.rst'}  ({d})")
+            write_if_missing(DOCS_DIR / "requirements.txt", REQUIREMENTS_TXT)
+        else:
+            create_site()
+        for p in absent_pages(SOURCE_DIR):
+            write_if_missing(SOURCE_DIR / p, NEEDED_PAGES[p])
+        lines = no_ignores(Path("."))
+        if lines:
+            append(Path(".gitignore"), "\n# agent-project: local files of the docs site and of /sdd runs\n" + "\n".join(lines) + "\n")
+            print(f"  append .gitignore  ({', '.join(lines)})")
+        setup_venv(DOCS_DIR)
+    finally:
+        os.chdir(cwd)
+
+
+def build(repo: Path) -> int:
+    """Build the site without make. Prints what Sphinx prints and returns its exit code."""
+    docs = (repo / DOCS_DIR).resolve()
+    py = venv_python(docs)
+    if not py.exists():
+        print("docs/.venv is missing: run bootstrap_sphinx.py first", file=sys.stderr)
+        return 1
+    env = {**os.environ, "PYTHONUTF8": "1"}
+    return subprocess.run([str(py), "-m", "sphinx", "-M", "html", str(docs / "source"), str(docs / "_build")], env=env).returncode
+
+
+def create_site() -> None:
     project_name = detect_project_name()
     underline = "=" * len(project_name)
     project_name_slug = project_name.lower().replace(" ", "-").replace("_", "-")
@@ -469,7 +714,7 @@ def main() -> None:
     write_if_missing(DOCS_DIR / "Makefile", MAKEFILE)
 
     # docs/source/: all RST + conf.py
-    write_if_missing(SOURCE_DIR / "conf.py", CONF_PY.format(project_name=project_name))
+    write_if_missing(SOURCE_DIR / "conf.py", CONF_PY.format(project_name=project_name.replace("\\", "/").replace('"', "'")) + "\n\n" + SECURITY_CONF)
     write_if_missing(
         SOURCE_DIR / "index.rst",
         INDEX_RST.format(
@@ -493,36 +738,34 @@ def main() -> None:
     # Specifications section (sphinx-needs)
     write_if_missing(SOURCE_DIR / "specs" / "index.rst", SPECS_INDEX_RST)
     write_if_missing(SOURCE_DIR / "specs" / "features" / "index.rst", FEATURES_INDEX_RST)
-    write_if_missing(SOURCE_DIR / "specs" / "features" / "example.rst", FEATURE_EXAMPLE_RST)
     write_if_missing(SOURCE_DIR / "specs" / "adrs" / "index.rst", ADRS_INDEX_RST)
-    write_if_missing(SOURCE_DIR / "specs" / "adrs" / "adr-001-example.rst", ADR_EXAMPLE_RST)
 
-    # Design Log section
-    write_if_missing(SOURCE_DIR / "design_log" / "index.rst", DESIGN_LOG_INDEX_RST)
 
-    setup_venv(DOCS_DIR)
-
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="bootstrap_sphinx")
+    p.add_argument("--repo", default=".")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--check", action="store_true")
+    g.add_argument("--build", action="store_true")
+    a = p.parse_args([] if argv is None else argv)
+    repo = Path(a.repo).resolve()
+    if a.build:
+        return build(repo)
+    if a.check:
+        gaps = missing(repo)
+        print("\n".join([f"add  {m}" for m in gaps] + [f"warn {n}" for n in notes(repo)]) or "ok   docs site is complete")
+        return 3 if gaps else 0
+    add(repo)
+    here = Path(__file__).resolve()
     print(f"""
 Done. Next steps:
-  1. Run the docs skill C4 interview to populate architecture pages.
-
-  2. Add features and requirements under docs/source/specs/features/.
-
-  3. Render diagrams to SVG:
-       python3 <skill-path>/scripts/generate_diagrams.py
-
-  4. Build the docs:
-       cd {DOCS_DIR} && make html
-
-  5. Live preview with auto-rebuild:
-       cd {DOCS_DIR} && make live
-
-  6. Open in browser:
-       open {DOCS_DIR}/_build/html/index.html
-
-Note: Sphinx runs from docs/.venv — no global pip installs needed.
+  1. Run the docs skill to fill in the architecture pages.
+  2. Render diagrams:  python {here.parent / 'generate_diagrams.py'}
+  3. Build the docs:   python {here} --build
+  4. Open:             {DOCS_DIR}/_build/html/index.html
 """)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main(sys.argv[1:]))
