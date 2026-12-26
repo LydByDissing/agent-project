@@ -43,3 +43,9 @@ happen? Options: queue and continue (recommended); interrupt at once;
 pre-approve in the interview.
 
 **User**: Queue and continue.
+
+**Agent**: Do you approve this brief and spec, including edits to
+``skills/**``, ``agents/**``, ``.claude-plugin/plugin.json`` (version 3.0.0)
+and ``scripts/security_gate_lib.py``, so I can start building?
+
+**User**: approve the brief and spec, start building

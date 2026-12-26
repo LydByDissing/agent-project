@@ -33,6 +33,7 @@ Prefer the reversible choice, log it and go on. Prefer the brief over the rules'
 - Approval covers the draft spec and ADR-008, and edits to `skills/**`, `agents/**`, `.claude-plugin/plugin.json` and `scripts/security_gate_lib.py` that they describe. You accept those paths one by one at the post security review.
 
 Budget: 8 hours or 120 steps, whichever comes first
+Approved: 2026-12-26 by operator, sha256=00d9df661b40bb797643be050b6da6a61a886d2852819595dc01454027787c26, answer="approve the brief and spec, start building"
 
 ## Open questions
 

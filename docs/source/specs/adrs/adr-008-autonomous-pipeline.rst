@@ -3,7 +3,7 @@ ADR-008: Agents resolve questions after an approved brief, and the operator keep
 
 .. adr:: Agents resolve questions after an approved brief, and the operator keeps risk
    :id: ADR-008
-   :status: proposed
+   :status: accepted
    :c4_scope: sdd_orchestrator conductor docs_skill plan_skill arch_review security_review resolver
 
    **Context**: ``/sdd`` stops for approval at docs, plan, arch-review and

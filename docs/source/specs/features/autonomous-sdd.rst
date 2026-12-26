@@ -3,7 +3,7 @@ Autonomous SDD — One Interview, Then a Finished PR
 
 .. feat:: Autonomous SDD
    :id: FEAT-AUTONOMOUS-SDD
-   :status: draft
+   :status: approved
 
    ``/sdd`` interviews the operator thoroughly once, gets a one-page intent
    brief approved, and then runs to a finished pull request. Questions that
@@ -23,7 +23,7 @@ Requirements
 .. req:: The interview captures intent in depth
    :id: REQ-AUTONOMOUS-SDD-001
    :links: FEAT-AUTONOMOUS-SDD
-   :status: draft
+   :status: approved
    :rationale: The interview is the operator's main input. Anything missed
        here is later decided by an agent.
    :acceptance: Given a new feature, before the first question a scout
@@ -45,7 +45,7 @@ Requirements
 .. req:: The approved intent brief is the only planned approval
    :id: REQ-AUTONOMOUS-SDD-002
    :links: FEAT-AUTONOMOUS-SDD
-   :status: draft
+   :status: approved
    :rationale: One approval of the intent replaces several approvals of
        material derived from it.
    :acceptance: Given a finished interview, the orchestrator writes a brief
@@ -64,7 +64,7 @@ Requirements
 .. req:: Project rules are in place before the first feature
    :id: REQ-AUTONOMOUS-SDD-003
    :links: FEAT-AUTONOMOUS-SDD
-   :status: draft
+   :status: approved
    :rationale: Agents can only decide well within limits the operator has
        set.
    :acceptance: Given a project without a valid ``rules.md``, ``/sdd`` runs
@@ -83,7 +83,7 @@ Requirements
 .. req:: A resolver agent answers questions after the interview
    :id: REQ-AUTONOMOUS-SDD-004
    :links: FEAT-AUTONOMOUS-SDD
-   :status: draft
+   :status: approved
    :rationale: Separating the agent that asks from the agent that decides
        gives each answer a second look and a stated basis.
    :acceptance: Given a question the brief does not settle, the orchestrator
@@ -105,7 +105,7 @@ Requirements
 .. req:: Agent answers are documented as the agent's
    :id: REQ-AUTONOMOUS-SDD-005
    :links: FEAT-AUTONOMOUS-SDD
-   :status: draft
+   :status: approved
    :rationale: The operator must be able to review and undo what was decided
        for them, and to tell their own answers from an agent's.
    :acceptance: Given a run, its design log page on the docs site holds the
@@ -124,7 +124,7 @@ Requirements
 .. req:: The main agent reads docs, not code
    :id: REQ-AUTONOMOUS-SDD-006
    :links: FEAT-AUTONOMOUS-SDD
-   :status: draft
+   :status: approved
    :rationale: A long run only stays coherent if the conductor's context is
        kept for intent, state and decisions.
    :acceptance: Given a run, the main agent reads only docs, briefs, rules,
@@ -142,7 +142,7 @@ Requirements
 .. req:: Independent agents replace the removed approvals
    :id: REQ-AUTONOMOUS-SDD-007
    :links: FEAT-AUTONOMOUS-SDD
-   :status: draft
+   :status: approved
    :rationale: Removing the operator from a gate must not remove the check.
    :acceptance: Given docs, a plan or an implementation, a sub-agent that did
        not produce it checks it against the brief and returns a verdict with
@@ -160,7 +160,7 @@ Requirements
 .. req:: Agents fix security findings and the operator owns risk
    :id: REQ-AUTONOMOUS-SDD-008
    :links: FEAT-AUTONOMOUS-SDD
-   :status: draft
+   :status: approved
    :rationale: Fixing a finding is safe to delegate. Living with one is the
        operator's call.
    :acceptance: Given a finding, agents may add a requirement at the design
@@ -181,7 +181,7 @@ Requirements
 .. req:: Stop items are parked and settled in one closing round
    :id: REQ-AUTONOMOUS-SDD-009
    :links: FEAT-AUTONOMOUS-SDD
-   :status: draft
+   :status: approved
    :rationale: One blocked item should not stop the rest, or interrupt the
        operator several times.
    :acceptance: Given a Stop-zone need, the run logs it as an open
@@ -202,7 +202,7 @@ Requirements
 .. req:: The change replaces the gated pipeline as 3.0.0
    :id: REQ-AUTONOMOUS-SDD-010
    :links: FEAT-AUTONOMOUS-SDD
-   :status: draft
+   :status: approved
    :rationale: Two descriptions of the same pipeline would leave agents to
        choose between them.
    :acceptance: Given the release, the plugin version is 3.0.0, and the
