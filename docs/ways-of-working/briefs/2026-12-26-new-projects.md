@@ -43,3 +43,29 @@ Approved: 2026-12-26 by operator, sha256=09dca1d74c2dab64a4b6952172748a256aa61a3
 ## Open questions
 
 ## Handover
+### Handover 2026-12-26
+Log integrity: ok (decisions.md only grew).
+
+1. Done
+   - Setup check before the interview, one question, one commit: `scripts/preflight.py`, `skills/sdd` Setup. Tests in `tests/test_new_projects.py`.
+   - Complete docs site for new projects, and an upgrade for older ones that only adds: `skills/docs/scripts/bootstrap_sphinx.py`.
+   - Runs on Windows: launcher `scripts/py.sh` for hooks, skills and the code index server; file locks; hashes that ignore line endings.
+   - Skill headers on line 1, plugin files named by full path, default branch detected.
+   - Proof: an empty throwaway project on Windows went through setup with the real package download and real bd 0.49.6, a docs build with warnings as errors, a threat record, the design check, a post check that refused an open threat, and a post check that passed. This was before the review fixes. A test repeats it without the download, with both kinds of line endings, and passes on the final version.
+   - Full suite on Windows at 261ec2f: 1300 passed, 32 failed, 4 errors (test files not importable), 1 skipped, 1 xfailed. Untouched main: 57 failed, 6 errors. Four of the 32 were new and are fixed in ec272eb. After that, the 13 test files that read the changed files were run again: nothing fails there that does not also fail on main.
+   - Version 3.2.0.
+2. Open questions
+   - Q1: Claude can now start `/sdd`, docs and conductor by itself, because it can read their headers. Is that wanted for `/sdd`? To stop it, add `disable-model-invocation: true` to the header in `skills/sdd/SKILL.md`.
+   - Q2: `docs/source/conf.py` in this repo looks for `security/` in warnings, which misses Windows paths, so security warnings do not fail the build on Windows. The file was not in the approved list. May it be fixed?
+3. Decisions made for you (least certain first)
+   - decisions.md 2026-12-26-10 (medium): the code index server is started through git.
+   - 2026-12-26-12 (medium): the header change behind Q1.
+   - 11, 13, 14 (high).
+4. Not done
+   - A live `/sdd` run, and any run on Linux or macOS. An independent agent walked it on paper twice. Its verified findings were fixed; the second round of fixes has tests but was not reviewed again.
+   - Security reviews, the bd epic and export, and marking the requirements implemented. The bd version on this machine cannot open this repo's database.
+   - Old records: a tree hash recorded on Linux in a repo that stores some files with Windows line endings can fail on a Windows checkout. The gate then asks for a new review.
+   - The Learn app on Windows leaves a `.lock` file in `.sdd/`, and some of its tests still fail there.
+5. Also fixed
+   - Arch-review found no finished jobs, because `bd list` hides closed issues.
+   - The phase and run id were read from anywhere in the epic, also from notes.

@@ -395,3 +395,16 @@ Append-only. Only the Reviewed: and Status: fields of an entry change.
 - Rule used: none
 - Reviewed: pending
 - Brief: docs/ways-of-working/briefs/2026-12-26-new-projects.md
+
+### 2026-12-26 The default branch is remembered in git config
+- ID: 2026-12-26-14
+- Chose: preflight stores it as sdd.defaultBranch in the project's .git/config
+- Instead of: working it out again on every call
+- Why: once a feature branch exists it cannot be worked out when the branch is not called main or master and there is no remote
+- Confidence: high
+- To undo: git config --unset sdd.defaultBranch, and drop remember_branch in scripts/preflight.py
+- Zone: decide
+- Decided by: main
+- Rule used: none
+- Reviewed: pending
+- Brief: docs/ways-of-working/briefs/2026-12-26-new-projects.md
