@@ -18,13 +18,14 @@ never touches the system Python.
 """
 
 import argparse
-import fnmatch
+import ast
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 
@@ -113,9 +114,10 @@ _sec_fields = {
     "decisions": "Threat: append-only operator decision entries",
     "supersedes": "Threat/Risk: id of the record this one replaces",
 }
+_options = {o.get("name") if isinstance(o, dict) else o for o in globals().get("needs_extra_options", [])}
 needs_fields = {
     **{k: {"schema": {"type": "string"}, "default": "", "description": v} for k, v in _sec_fields.items()
-       if k not in globals().get("needs_extra_options", [])},
+       if k not in _options},
     **globals().get("needs_fields", {}),
 }
 
@@ -638,26 +640,80 @@ def absent_pages(src: Path) -> list[str]:
 
 
 def links_to(entry: str, page: str) -> bool:
+    """Whether a toctree entry covers the page. As in Sphinx, * stops at a slash and ** does not."""
     m = re.search(r"<([^<>]+)>$", entry)
-    want = (m.group(1) if m else entry).lstrip("/").removesuffix(".rst").split("/")
-    have = page.split("/")
-    return "**" in want or (len(want) == len(have) and all(map(fnmatch.fnmatchcase, have, want)))
+    want = re.sub(r"\.(rst|md)$", "", (m.group(1) if m else entry).lstrip("/"))
+    pat = "".join({"**": ".*", "*": "[^/]*", "?": "[^/]"}.get(p, re.escape(p)) for p in re.split(r"(\*\*|\*|\?)", want))
+    return re.fullmatch(pat, page) is not None
+
+
+def home(src: Path) -> Path:
+    """The page the site starts at."""
+    m = re.search(r"^(?:root_doc|master_doc)\s*=\s*[\"']([^\"']+)", read(src / "conf.py"), re.M)
+    root = m.group(1) if m else "index"
+    found = [src / f"{root}{s}" for s in (".rst", ".md", ".txt") if (src / f"{root}{s}").exists()]
+    return found[0] if found else src / f"{root}.rst"
 
 
 def unlinked(src: Path) -> list[str]:
-    entries = [ln.strip() for ln in read(src / "index.rst").splitlines() if ln[:1].isspace() and ln.strip()]
-    return [d for d in NEEDED_LINKS if not any(links_to(e, d) for e in entries)]
+    page = home(src)
+    lines = [ln for ln in read(page).splitlines() if ln.strip() and (ln[:1].isspace() or page.suffix != ".rst")]
+    return [d for d in NEEDED_LINKS if not any(links_to(ln.strip(), d) for ln in lines)]
+
+
+def block_names() -> tuple[list[str], list[str]]:
+    types = re.findall(r'directive="(\w+)"', SECURITY_CONF.split("_types = globals()")[0])
+    fields = re.findall(r'^    "(\w+)":', SECURITY_CONF, re.M)
+    return types, fields
+
+
+def toml_gaps(src: Path) -> list[str]:
+    """Settings in a needs_from_toml file replace those in conf.py, so they must be complete there."""
+    conf = read(src / "conf.py")
+    m = re.search(r"^needs_from_toml\s*=\s*[\"']([^\"']+)", conf, re.M)
+    if not m:
+        return []
+    t = re.search(r"^needs_from_toml_table\s*=\s*(\[[^\]]*\])", conf, re.M)
+    try:
+        data = tomllib.loads(read(src / m.group(1)))
+    except tomllib.TOMLDecodeError as err:
+        return [f"docs/source/{m.group(1)}: cannot be read ({err})"]
+    for key in ast.literal_eval(t.group(1)) if t else []:
+        data = data.get(key, {})
+    needs = data.get("needs", {})
+    types, fields = block_names()
+    out = []
+    if "types" in needs:
+        have = set(needs["types"]) if isinstance(needs["types"], dict) else {x.get("directive") for x in needs["types"]}
+        out += [f"type {x}" for x in types if x not in have]
+    if "fields" in needs:
+        out += [f"field {x}" for x in fields if x not in needs["fields"]]
+    if "id_regex" in needs:
+        out += [f"id prefix {x}" for x in ("FEAT-A", "REQ-A-001", "ADR-001", "THREAT-A-001", "RISK-001") if not re.match(needs["id_regex"], x)]
+    return [f"docs/source/{m.group(1)}: add to the needs settings: {', '.join(out)}"] if out else []
+
+
+def held_below_7(reqs: str) -> bool:
+    m = re.search(r"^sphinx-needs(?:\[[^\]]*\])?([^#;\n]*)", reqs, re.M | re.I)
+    for op, major, minor in re.findall(r"(===?|~=|<=|<)\s*(\d+)((?:\.\d+)*)", m.group(1)) if m else []:
+        if int(major) < 7 or (op == "<" and int(major) == 7 and not re.search("[1-9]", minor)):
+            return True
+    return False
 
 
 def problems(repo: Path) -> list[str]:
-    """A site this script cannot complete without guessing. Nothing is added to it."""
+    """What the operator must change by hand first. Nothing is added while there is one."""
     src = repo / SOURCE_DIR
     if not (src / "conf.py").exists():
         return []
-    m = re.search(r"^(?:root_doc|master_doc)\s*=\s*[\"']([^\"']+)", read(src / "conf.py"), re.M)
-    if (m and m.group(1) != "index") or not (src / "index.rst").exists():
-        return ["docs/source/index.rst is not the home page of this docs site: setup can only complete a site that starts there"]
-    return []
+    page, out = home(src), toml_gaps(src)
+    if not page.exists():
+        out.append(f"docs/source: the first page of the docs site was not found (looked for {page.name}): create it")
+    elif page.suffix != ".rst" and (links := unlinked(src)):
+        out.append(f"docs/source/{page.name}: add these pages to a toctree in it: {', '.join(links)}")
+    if held_below_7(read(repo / DOCS_DIR / "requirements.txt")):
+        out.append("docs/requirements.txt: sphinx-needs is held below 7.0, raise it to >=7.0")
+    return out
 
 
 def missing(repo: Path) -> list[str]:
@@ -670,7 +726,7 @@ def missing(repo: Path) -> list[str]:
         if not conf_complete(read(src / "conf.py")):
             out.append("docs/source/conf.py: a marked block at the end, for threat and risk records")
         out += [f"docs/source/{p}: new page" for p in absent_pages(src)]
-        out += [f"docs/source/index.rst: link to {d}, at the end" for d in unlinked(src)]
+        out += [f"docs/source/{home(src).name}: link to {d}, at the end" for d in unlinked(src) if home(src).suffix == ".rst"]
     if not venv_ready(repo / DOCS_DIR):
         out.append("docs/.venv: Python environment for the docs, with Sphinx, sphinx-needs 7 or newer and the packages in docs/requirements.txt (download)")
     return out + [f".gitignore: {e}" for e in no_ignores(repo)]
@@ -736,7 +792,7 @@ def detect_project_name() -> str:
 def add(repo: Path) -> None:
     """Create the site, or add only what missing() lists."""
     if blocked := problems(repo):
-        raise RuntimeError(blocked[0])
+        raise RuntimeError("; ".join(blocked))
     cwd = Path.cwd()
     os.chdir(repo)
     try:
@@ -745,8 +801,8 @@ def add(repo: Path) -> None:
                 append(SOURCE_DIR / "conf.py", "\n\n" + SECURITY_CONF)
                 print(f"  append {SOURCE_DIR / 'conf.py'}")
             for d in unlinked(SOURCE_DIR):
-                append(SOURCE_DIR / "index.rst", f"\n.. toctree::\n   :maxdepth: 2\n   :caption: {NEEDED_LINKS[d]}\n\n   {d}\n")
-                print(f"  append {SOURCE_DIR / 'index.rst'}  ({d})")
+                append(home(SOURCE_DIR), f"\n.. toctree::\n   :maxdepth: 2\n   :caption: {NEEDED_LINKS[d]}\n\n   {d}\n")
+                print(f"  append {home(SOURCE_DIR)}  ({d})")
             write_if_missing(DOCS_DIR / "requirements.txt", REQUIREMENTS_TXT)
         else:
             create_site()
@@ -824,7 +880,7 @@ def main(argv: list[str] | None = None) -> int:
         return build(repo)
     if a.check:
         if blocked := problems(repo):
-            print(f"fix  {blocked[0]}")
+            print("\n".join(f"fix  {b}" for b in blocked))
             return 4
         gaps = missing(repo)
         print("\n".join([f"add  {m}" for m in gaps] + [f"warn {n}" for n in notes(repo)]) or "ok   docs site is complete")

@@ -220,6 +220,7 @@ def test_add_keeps_old_text_and_makes_threats_work(tmp_path, site):
 
 
 PLAIN_CONF = 'project = "p"\nextensions = [{ext}]\n'
+OPTIONS = '"sphinx_needs"]\nneeds_extra_options = [{"name": "rationale"}, "stride"'
 RECORDS = """Home
 ====
 
@@ -236,30 +237,81 @@ RECORDS = """Home
 """
 
 
-@pytest.mark.parametrize("ext", ['"sphinx_needs"', ""], ids=["default-types", "no-sphinx-needs"])
+@pytest.mark.parametrize("ext", ['"sphinx_needs"', "", OPTIONS], ids=["default-types", "no-sphinx-needs", "extra-options"])
 def test_add_completes_a_site_the_plugin_did_not_make(tmp_path, site, ext):
     p = project(tmp_path)
     write(p, "docs/source/conf.py", PLAIN_CONF.format(ext=ext))
     write(p, "docs/source/index.rst", RECORDS)
     site.add(p)
     assert site.missing(p) == []
-    r = sphinx(p, "-W")
-    assert r.returncode == 0, r.stderr
+    r = sphinx(p, *([] if ext == OPTIONS else ["-W"]))  # sphinx-needs warns about the old option name itself
+    assert r.returncode == 0 and "Duplicate" not in r.stderr, r.stderr
     html = (p / "docs/_build/html/index.html").read_text(encoding="utf-8")
     assert all(i in html for i in ("SPEC01", "FEAT-A", "REQ-A-001"))
 
 
-@pytest.mark.parametrize("conf, home", [('root_doc = "start"\n', "start.rst"), ("", "index.md")])
-def test_a_site_with_another_home_page_is_left_alone(tmp_path, site, monkeypatch, capsys, conf, home):
+def test_add_uses_the_home_page_the_site_has(tmp_path, site):
+    p = project(tmp_path)
+    write(p, "docs/source/conf.py", PLAIN_CONF.format(ext="") + 'root_doc = "start"\n')
+    write(p, "docs/source/start.rst", "Home\n====\n")
+    site.add(p)
+    assert site.missing(p) == [] and not (p / "docs/source/index.rst").exists()
+    assert "security/index" in (p / "docs/source/start.rst").read_text(encoding="utf-8")
+
+
+BY_HAND = {
+    "markdown-home": {"docs/source/index.md": "# Home\n"},
+    "no-home": {},
+    "pinned": {"docs/source/index.rst": "Home\n====\n", "docs/requirements.txt": "sphinx-needs==6.3.0\n"},
+    "toml": {"docs/source/index.rst": "Home\n====\n", "docs/source/n.toml": '[needs]\nid_regex = "^X"\n[[needs.types]]\ndirective = "req"\n'},
+}
+
+
+@pytest.mark.parametrize("kind", BY_HAND)
+def test_what_setup_cannot_change_is_named_and_nothing_is_added(tmp_path, site, monkeypatch, capsys, kind):
     fake_bd(monkeypatch)
     p = project(tmp_path)
-    write(p, "docs/source/conf.py", PLAIN_CONF.format(ext="") + conf)
-    write(p, f"docs/source/{home}", "Home\n====\n")
+    write(p, "docs/source/conf.py", PLAIN_CONF.format(ext="") + ('needs_from_toml = "n.toml"\n' if kind == "toml" else ""))
+    for rel, text in BY_HAND[kind].items():
+        write(p, rel, text)
     before = snapshot(p)
     assert site.main(["--repo", str(p)]) == 4 and site.main(["--repo", str(p), "--check"]) == 4
+    capsys.readouterr()
     assert preflight.main(["--repo", str(p), "--add"]) == 4
-    assert "not the home page" in capsys.readouterr().out
+    named = {"markdown-home": "security/index", "no-home": "create it", "pinned": "raise it to >=7.0", "toml": "type threat"}[kind]
+    assert re.search(rf"^fix .*{re.escape(named)}", capsys.readouterr().out, re.M)
     assert snapshot(p) == before
+
+
+def test_a_markdown_site_is_completed_once_it_has_the_links(tmp_path, site):
+    p = project(tmp_path)
+    write(p, "docs/source/conf.py", PLAIN_CONF.format(ext=""))
+    write(p, "docs/source/index.md", "# Home\n\n```{toctree}\nsecurity/index\nknowledge/index\ndesign_log/index\n```\n")
+    assert site.problems(p) == []
+    site.add(p)
+    assert site.missing(p) == [] and not (p / "docs/source/index.rst").exists()
+
+
+def test_toml_settings_that_are_complete_or_not_about_types_are_fine(tmp_path, site):
+    write(tmp_path, "docs/source/index.rst", "Home\n====\n")
+    write(tmp_path, "docs/source/conf.py", 'needs_from_toml = "n.toml"\nneeds_from_toml_table = ["tool"]\n')
+    write(tmp_path, "docs/source/n.toml", "[tool.needs]\nid_required = true\n")
+    assert site.problems(tmp_path) == []
+    types, fields = site.block_names()
+    assert len(types) == 5 and {"rationale", "stride", "supersedes"} <= set(fields)
+    full = "[tool.needs]\n" + "".join(f'[[tool.needs.types]]\ndirective = "{t}"\n' for t in types) + "".join(f"[tool.needs.fields.{f}]\n" for f in fields)
+    write(tmp_path, "docs/source/n.toml", full)
+    assert site.problems(tmp_path) == []
+    write(tmp_path, "docs/source/n.toml", full.replace("fields.stride", "fields.other"))
+    assert "field stride" in site.problems(tmp_path)[0]
+
+
+@pytest.mark.parametrize("line, held", [
+    ("sphinx-needs==6.3.0", True), ("sphinx-needs~=5.1", True), ("sphinx-needs>=4,<7", True), ("sphinx-needs<7.0", True), ("sphinx-needs<=6", True),
+    ("sphinx-needs", False), ("sphinx-needs>=2.0", False), ("sphinx-needs==9.4.0", False), ("sphinx-needs>=7,<8", False), ("sphinx-needs<7.2", False), ("sphinx==6.0", False),
+])
+def test_old_pins_are_recognised(site, line, held):
+    assert site.held_below_7(f"furo\n{line}\n") is held
 
 
 def test_only_warnings_in_the_security_pages_fail_the_build(tmp_path, site):
@@ -275,7 +327,7 @@ def test_only_warnings_in_the_security_pages_fail_the_build(tmp_path, site):
 
 @pytest.mark.parametrize("entry, linked", [
     ("security/index", True), ("/security/index.rst", True), ("Sec <security/index>", True), ("*/index", True), ("security/**", True),
-    ("*", False), ("security/reviews", False), ("my-security/index", False),
+    ("*", False), ("architecture/**", False), ("security*", False), ("security/reviews", False), ("my-security/index", False),
 ])
 def test_links_are_recognised(site, entry, linked):
     assert site.links_to(entry, "security/index") is linked

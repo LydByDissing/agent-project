@@ -162,7 +162,7 @@ for L in "feat=FEAT-XXX" "phase=docs" "run=$RUN_ID" "reset-count=0"; do bd label
 bd show $EPIC_ID | grep "phase="
 
 # Advance phase: remove the old phase label, then add the new one
-OLD=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/preflight.py" --repo "$CLAUDE_PROJECT_DIR" --label $EPIC_ID phase)
+OLD=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/preflight.py" --repo "$CLAUDE_PROJECT_DIR" --label $EPIC_ID phase) || exit 1
 bd label remove $EPIC_ID "phase=$OLD"
 bd label add $EPIC_ID "phase=plan"
 ```
@@ -483,6 +483,7 @@ Inputs:
 - RUN_ID: <run_id>
 - EPIC_ID: <epic_id>
 - STAGE: design
+- MAIN_BRANCH: <default branch>
 - CLAUDE_PROJECT_DIR: <project_dir>
 
 Return the [security-review-result ... signal=advance|reset|stopped] line.
@@ -655,6 +656,7 @@ Inputs:
 - RUN_ID: <run_id>
 - EPIC_ID: <epic_id>
 - STAGE: post
+- MAIN_BRANCH: <default branch>
 - CLAUDE_PROJECT_DIR: <project_dir>
 
 Return the [security-review-result ... signal=advance|reset|stopped] line.
