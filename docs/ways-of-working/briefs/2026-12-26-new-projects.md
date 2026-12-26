@@ -52,7 +52,7 @@ Log integrity: ok (decisions.md only grew).
    - Runs on Windows: launcher `scripts/py.sh` for hooks, skills and the code index server; file locks; hashes that ignore line endings.
    - Skill headers on line 1, plugin files named by full path, default branch detected.
    - Proof: an empty throwaway project on Windows went through setup with the real package download and real bd 0.49.6, a docs build with warnings as errors, a threat record, the design check, a post check that refused an open threat, and a post check that passed. This was before the review fixes. A test repeats it without the download, with both kinds of line endings, and passes on the final version.
-   - Full suite on Windows at 261ec2f: 1300 passed, 32 failed, 4 errors (test files not importable), 1 skipped, 1 xfailed. Untouched main: 57 failed, 6 errors. Four of the 32 were new and are fixed in ec272eb. After that, the 13 test files that read the changed files were run again: nothing fails there that does not also fail on main.
+   - Full suite on Windows at 261ec2f: 1300 passed, 32 failed, 4 errors (3 test files not importable, 1 Learn app test), 1 skipped, 1 xfailed. Untouched main: 57 failed, 6 errors. Four of the 32 were new and are fixed in ec272eb. After that, the 13 test files that read the changed files were run again: nothing fails there that does not also fail on main.
    - Version 3.2.0.
 2. Open questions
    - Q1: Claude can now start `/sdd`, docs and conductor by itself, because it can read their headers. Is that wanted for `/sdd`? To stop it, add `disable-model-invocation: true` to the header in `skills/sdd/SKILL.md`.
