@@ -361,7 +361,8 @@ Task N — reviewer (full feature): review all coder output
 ```
 
 **Protected-set flag.** Before the review, read the glob list from the
-`Protected set` section of `skills/rules/RULES.md` (never hard-code it) and
+`Protected set` section of `${CLAUDE_PLUGIN_ROOT}/skills/rules/RULES.md` (never
+hard-code it), and of the project's own `skills/rules/RULES.md` if it has one, and
 compare every task's `[out]` paths against it. Flag each task that touches a
 protected path in the `Protected paths` section above, so the closing
 round can ask for the operator decision that the post security review requires.

@@ -97,7 +97,7 @@ using the worker prompt below:
 
 Crash recovery: if a wave stalls, run:
 ```bash
-bd list --label "run=$RUN_ID" --status open
+bd list --label "run=$RUN_ID" --status open --limit 0
 ```
 Re-spawn the stuck job's worker with the same bd_id — the worker re-reads
 the issue and resumes or writes `s=blocked`. Skip issues with a `parked=` label.

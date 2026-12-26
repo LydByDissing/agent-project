@@ -57,7 +57,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/rules/RULES.md` before starting.
 ## Step 1 — Collect Artifacts
 
 ```bash
-bd list --label "run=$RUN_ID" --label "agent=coder"
+bd list --label "run=$RUN_ID" --label "agent=coder" --all --limit 0   # finished issues are hidden without --all
 ```
 
 For each coder issue, read the artifacts:
@@ -81,7 +81,7 @@ Two sensors run in order. Both must pass before advancing to step 3.
 Collect all test file paths from tester issue artifacts:
 
 ```bash
-bd list --label "run=$RUN_ID" --label "agent=tester"
+bd list --label "run=$RUN_ID" --label "agent=tester" --all --limit 0
 # for each: bd show <id>, parse [artifact path=...] entries
 ```
 
@@ -168,7 +168,7 @@ was planned but not implemented.
 tester result for the task carrying this REQ:
 
 ```bash
-bd list --label "run=$RUN_ID" --label "req=REQ-XXX-NNN" --label "agent=tester"
+bd list --label "run=$RUN_ID" --label "req=REQ-XXX-NNN" --label "agent=tester" --all --limit 0
 bd show <tester_id>
 ```
 

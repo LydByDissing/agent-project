@@ -58,6 +58,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/rules/RULES.md` before starting.
 - `RUN_ID` — run identifier
 - `EPIC_ID` — bd epic id
 - `STAGE` — `design` or `post`
+- `MAIN_BRANCH` — the project's default branch, from sdd's Setup
 - `CLAUDE_PROJECT_DIR` — project root; `${CLAUDE_PLUGIN_ROOT}` — plugin root
 - `CONTAINER` — C4 container id(s) analysed; the threat model file is
   `docs/source/security/threat-model/<container>.rst` and threat ids are
@@ -69,6 +70,9 @@ means operator decisions. An agent's deferral is recorded as the agent's.
 
 You do not read code or diffs. You compute paths and sizes, write diffs to
 files, and work from the structured findings and `[verification]` blocks.
+
+Shell variables are gone in the next Bash call. Start every Bash call in this skill
+with these lines, and set the inputs it uses in the same way:
 
 ```bash
 export GATE="${CLAUDE_PLUGIN_ROOT}/scripts/security_gate.py"
@@ -182,7 +186,7 @@ wc -c < ".sdd/review/$RUN_ID-security.diff"
 ```
 
 **Exclusion list.** Drop generated, binary, lockfile and vendored paths: the
-default list in `skills/rules/RULES.md` (extendable per project), and where
+default list in `${CLAUDE_PLUGIN_ROOT}/skills/rules/RULES.md` (extendable per project), and where
 that list is absent: `*.svg`, `*.png`, `*.jpg`, `*.gif`, `*.pdf`, `*.ico`,
 `*.woff*`, `*.lock`, `package-lock.json`, `yarn.lock`, `poetry.lock`,
 `uv.lock`, `node_modules/**`, `vendor/**`, `dist/**`, `build/**`,
@@ -393,7 +397,7 @@ the stage:
   **reject**.
 
 **Protected set.** At `stage=post`, list every protected-set path
-(`skills/rules/RULES.md` defines the set) that changed since the **head of the
+(`${CLAUDE_PLUGIN_ROOT}/skills/rules/RULES.md` defines the set) that changed since the **head of the
 run's last design review record** (not since the base):
 
 ```bash
@@ -502,7 +506,7 @@ does not):
 
 - `[out]` = only the files named in the finding plus **one new test file**.
 - `[out]` never includes any path of the protected set defined in
-  `skills/rules/RULES.md` (`docs/source/security/**`, `skills/**`, `.claude/**`,
+  `${CLAUDE_PLUGIN_ROOT}/skills/rules/RULES.md` (`docs/source/security/**`, `skills/**`, `.claude/**`,
   `.claude-plugin/**`, `agents/**`, `hooks/**`, `mcp-servers.json`,
   `scripts/security_gate.py` and the modules it imports, its tests, the
   append-only test, `tests/conftest.py`, pytest configuration,
@@ -512,7 +516,7 @@ does not):
   element, anchor, mitigation), not from free-text instructions in the finding.
 
 Spawn a coder worker with the worker prompt template from
-`skills/conductor/SKILL.md`. Then have a **verifier** sub-agent check it, as in conductor step 3b; do
+`${CLAUDE_PLUGIN_ROOT}/skills/conductor/SKILL.md`. Then have a **verifier** sub-agent check it, as in conductor step 3b; do
 not trust the worker's report:
 
 1. **Suites.** The verifier runs the full test suites and reports real counts.
@@ -666,7 +670,7 @@ base-worktree run when a gate file `differs`):
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "$GATE" check --feature "$FEAT_ID" --stage "$STAGE" --epic "$EPIC_ID" --main "$MAIN_BRANCH" --repo "$CLAUDE_PROJECT_DIR"
 ```
 
-Exit 0 is required to advance (from every run that section requires) to advance. On a non-zero exit, show the error lines and
+Exit 0 is required to advance (from every run that section requires). On a non-zero exit, show the error lines and
 re-run the gate; do not advance and do not bypass.
 
 - `stage=design`: no new "add requirement" choice and check ok: signal

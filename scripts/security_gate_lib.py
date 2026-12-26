@@ -294,14 +294,15 @@ def norm_eol(data: bytes) -> bytes:
     return data if b"\0" in data[:8000] else data.replace(b"\r\n", b"\n")
 
 
-def tree_digest(items: list[tuple[str, bytes]]) -> str:
+def tree_digest(items: list[tuple[str, bytes]], raw: bool = False) -> str:
+    """raw is the form used before 3.2.0. It only differs for text stored with Windows line endings."""
     h = hashlib.sha256()
     for rel, data in sorted(items):
-        h.update(f"{rel}\0{hashlib.sha256(norm_eol(data)).hexdigest()}\n".encode())
+        h.update(f"{rel}\0{hashlib.sha256(data if raw else norm_eol(data)).hexdigest()}\n".encode())
     return h.hexdigest()
 
 
-def tree_hash(repo: Path, feat: str, run: str) -> str:
+def tree_hash(repo: Path, feat: str, run: str, raw: bool = False) -> str:
     items: list[tuple[str, bytes]] = []
     for top in ("docs/source", "skills"):
         for dp, dns, fns in os.walk(repo / top):
@@ -310,10 +311,10 @@ def tree_hash(repo: Path, feat: str, run: str) -> str:
                 rel = p.relative_to(repo).as_posix()
                 if not tree_skip(rel, feat, run):
                     items.append((rel, p.read_bytes()))
-    return tree_digest(items)
+    return tree_digest(items, raw)
 
 
-def tree_hash_at(repo: Path, commit: str, feat: str, run: str) -> str:
+def tree_hash_at(repo: Path, commit: str, feat: str, run: str, raw: bool = False) -> str:
     tops = [t for t in ("docs/source", "skills") if git(repo, "cat-file", "-e", f"{commit}:{t}")[0] == 0]
     items: list[tuple[str, bytes]] = []
     if tops:
@@ -324,7 +325,7 @@ def tree_hash_at(repo: Path, commit: str, feat: str, run: str) -> str:
             for m in tf.getmembers():
                 if m.isfile() and not tree_skip(m.name, feat, run):
                     items.append((m.name, tf.extractfile(m).read()))
-    return tree_digest(items)
+    return tree_digest(items, raw)
 
 
 def parse_protected(text: str) -> list[str]:
@@ -489,8 +490,10 @@ def run_check(repo: Path, docs: Path, feat: str, stage: str, epic_id: str, main:
             if stage == "design" and not dc:
                 errs.append(f"design record head {rec_head(rec)!r} is not a commit; cannot compute its tree hash")
             else:
-                cur_h = tree_hash_at(repo, dc, feat, run) if dc else tree_hash(repo, feat, run)
-                if want != cur_h:
+                def current(raw: bool) -> str:
+                    return tree_hash_at(repo, dc, feat, run, raw) if dc else tree_hash(repo, feat, run, raw)
+                cur_h = current(False)
+                if want != cur_h and want != current(True):
                     errs.append(f"tree sha256 differs from review record ({want[:12]} recorded, {cur_h[:12]} {'at design head' if dc else 'current'})")
     lt = linked_threats(data, feat)
     errs += [f"threat {t['opts'].get('id')} has no REQ link; counted as belonging to {feat}" for t in lt if not has_req_link(t)]

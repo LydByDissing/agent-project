@@ -99,6 +99,7 @@ def test_setup_leaves_only_files_to_commit(tmp_path, site):
 def test_fresh_project_passes_both_security_checks(tmp_path, site, crlf):
     p = project(tmp_path, crlf, branch="trunk")
     base = git(p, "rev-parse", "HEAD")
+    assert preflight.main(["--repo", str(p), "--default-branch"]) == 0
     git(p, "checkout", "-q", "-b", "feat/hello")
     site.add(p)
     commit(p, "setup")
@@ -127,7 +128,8 @@ def test_fresh_project_passes_both_security_checks(tmp_path, site, crlf):
 
     epic = tmp_path / "epic.json"
     epic.write_text(json.dumps([{"id": "e", "labels": [f"base={base}", f"feat={FEAT}", f"run={RUN}"]}]))
-    main = preflight.default_branch(p) or "trunk"
+    main = preflight.default_branch(p)
+    assert main == "trunk"
 
     def check(stage):
         return gate("check", "--feature", FEAT, "--stage", stage, "--epic", "e", "--main", main, "--bd-json", str(epic))
@@ -217,6 +219,129 @@ def test_add_keeps_old_text_and_makes_threats_work(tmp_path, site):
     assert sphinx(p).returncode != 0  # a warning in the security pages fails the build
 
 
+PLAIN_CONF = 'project = "p"\nextensions = [{ext}]\n'
+RECORDS = """Home
+====
+
+.. spec:: Built in
+   :id: SPEC01
+
+.. feat:: F
+   :id: FEAT-A
+
+.. req:: R
+   :id: REQ-A-001
+   :rationale: x
+   :acceptance: y
+"""
+
+
+@pytest.mark.parametrize("ext", ['"sphinx_needs"', ""], ids=["default-types", "no-sphinx-needs"])
+def test_add_completes_a_site_the_plugin_did_not_make(tmp_path, site, ext):
+    p = project(tmp_path)
+    write(p, "docs/source/conf.py", PLAIN_CONF.format(ext=ext))
+    write(p, "docs/source/index.rst", RECORDS)
+    site.add(p)
+    assert site.missing(p) == []
+    r = sphinx(p, "-W")
+    assert r.returncode == 0, r.stderr
+    html = (p / "docs/_build/html/index.html").read_text(encoding="utf-8")
+    assert all(i in html for i in ("SPEC01", "FEAT-A", "REQ-A-001"))
+
+
+@pytest.mark.parametrize("conf, home", [('root_doc = "start"\n', "start.rst"), ("", "index.md")])
+def test_a_site_with_another_home_page_is_left_alone(tmp_path, site, monkeypatch, capsys, conf, home):
+    fake_bd(monkeypatch)
+    p = project(tmp_path)
+    write(p, "docs/source/conf.py", PLAIN_CONF.format(ext="") + conf)
+    write(p, f"docs/source/{home}", "Home\n====\n")
+    before = snapshot(p)
+    assert site.main(["--repo", str(p)]) == 4 and site.main(["--repo", str(p), "--check"]) == 4
+    assert preflight.main(["--repo", str(p), "--add"]) == 4
+    assert "not the home page" in capsys.readouterr().out
+    assert snapshot(p) == before
+
+
+def test_only_warnings_in_the_security_pages_fail_the_build(tmp_path, site):
+    parent = tmp_path / "security"
+    parent.mkdir()
+    p = project(parent)
+    site.add(p)
+    site.append(p / "docs/source/about.rst", "\n.. nosuch:: x\n")
+    assert sphinx(p).returncode == 0
+    site.append(p / "docs/source/security/accepted-risks.rst", "\n.. nosuch:: x\n")
+    assert sphinx(p).returncode != 0
+
+
+@pytest.mark.parametrize("entry, linked", [
+    ("security/index", True), ("/security/index.rst", True), ("Sec <security/index>", True), ("*/index", True), ("security/**", True),
+    ("*", False), ("security/reviews", False), ("my-security/index", False),
+])
+def test_links_are_recognised(site, entry, linked):
+    assert site.links_to(entry, "security/index") is linked
+
+
+# --- docs environment ---
+
+class FakeVenv:
+    """Answers the commands setup_venv runs; pip and version tell what the environment holds."""
+
+    def __init__(self, pip=True, ensure=True, ready=False):
+        self.pip, self.ensure, self.ready, self.calls = pip, ensure, ready, []
+
+    def __call__(self, cmd, **kw):
+        self.calls.append(cmd)
+        rc = 0
+        if "--version" in cmd:
+            rc = int(not self.pip)
+        elif "ensurepip" in cmd:
+            rc = int(not self.ensure)
+            self.pip = self.ensure
+        elif "install" in cmd:
+            self.ready = True
+        elif "-c" in cmd:
+            rc = int(not self.ready)
+        return subprocess.CompletedProcess(cmd, rc)
+
+
+def docs_with_python(tmp_path, conf='html_theme = "furo"\n'):
+    write(tmp_path, "docs/source/conf.py", conf)
+    write(tmp_path, "docs/requirements.txt", "myst-parser\n")
+    write(tmp_path, "docs/.venv/bin/python", "")
+    return tmp_path / "docs"
+
+
+def test_docs_environment_gets_what_the_plugin_needs(tmp_path, monkeypatch):
+    mod, fake = load_site(), FakeVenv()
+    monkeypatch.setattr(mod.subprocess, "run", fake)
+    docs = docs_with_python(tmp_path)
+    mod.setup_venv(docs)
+    pip = fake.calls[-1]
+    assert {"-r", "sphinx>=7.0", "sphinx-needs>=7.0", "furo"} <= set(pip)
+    n = len(fake.calls)
+    mod.setup_venv(docs)
+    assert len(fake.calls) == n + 1  # ready: only the check
+    assert "furo" not in mod.packages(docs_with_python(tmp_path / "x", 'html_theme = "alabaster"\n'))
+
+
+def test_docs_environment_without_pip_is_repaired_or_explained(tmp_path, monkeypatch):
+    mod, fake = load_site(), FakeVenv(pip=False)
+    monkeypatch.setattr(mod.subprocess, "run", fake)
+    docs = docs_with_python(tmp_path)
+    mod.setup_venv(docs)
+    assert any("ensurepip" in c for c in fake.calls) and "install" in fake.calls[-1]
+    monkeypatch.setattr(mod.subprocess, "run", FakeVenv(pip=False, ensure=False))
+    with pytest.raises(RuntimeError, match="python3-venv"):
+        mod.setup_venv(docs)
+
+
+@pytest.mark.parametrize("version, ok", [("7.0.0", True), ("10.1", True), ("6.3.0", False)])
+def test_docs_environment_needs_a_recent_sphinx_needs(tmp_path, version, ok):
+    write(tmp_path, "sphinx_needs-1.dist-info/METADATA", f"Metadata-Version: 2.1\nName: sphinx-needs\nVersion: {version}\n")
+    r = subprocess.run([sys.executable, "-c", load_site().VENV_CHECK, "json"], env={**os.environ, "PYTHONPATH": str(tmp_path)})
+    assert (r.returncode == 0) is ok
+
+
 def test_added_text_uses_the_line_ending_of_the_file(tmp_path, site):
     f = tmp_path / "x.txt"
     f.write_bytes(b"a\r\nb")
@@ -291,6 +416,26 @@ def test_default_branch_follows_the_remote(tmp_path):
     assert preflight.default_branch(tmp_path / "clone") == "develop"
 
 
+def test_default_branch_is_remembered_after_other_branches_appear(tmp_path):
+    p = project(tmp_path, branch="trunk")
+    git(p, "branch", "other")
+    assert preflight.default_branch(p) == ""  # nothing to go by
+    git(p, "config", preflight.BRANCH_KEY, "gone")
+    assert preflight.default_branch(p) == ""
+    git(p, "branch", "-D", "other")
+    assert preflight.main(["--repo", str(p), "--default-branch"]) == 0
+    git(p, "branch", "other")
+    assert preflight.default_branch(p) == "trunk"
+
+
+def test_label_is_read_from_the_labels_and_not_from_notes(tmp_path, monkeypatch):
+    fake_bd(monkeypatch, rows='[{"id":"x-1","notes":"phase=docs run=1","labels":["phase=plan","a=1","a=2"]}]')
+    assert preflight.epic_label(tmp_path, "x-1", "phase") == "plan"
+    for key in ("a", "run"):
+        with pytest.raises(RuntimeError, match="expected 1"):
+            preflight.epic_label(tmp_path, "x-1", key)
+
+
 @pytest.mark.parametrize("rows", ['[{"id":"x-1","status":"open"},{"id":"x-0","status":"closed"}]', '{"data":[{"id":"x-1","status":"in_progress"}]}'])
 def test_open_epic_id_is_read_from_json(tmp_path, monkeypatch, rows):
     fake_bd(monkeypatch, rows=rows)
@@ -329,6 +474,48 @@ def test_launcher_says_what_is_wrong_without_python(tmp_path):
     assert r.returncode == 127 and "no Python 3.11" in r.stderr and len(r.stderr.strip().splitlines()) == 1
 
 
+def find_python(folder: Path, fakes: dict[str, str]) -> subprocess.CompletedProcess:
+    """Run the launcher where only the given commands exist."""
+    for name, body in fakes.items():
+        f = folder / name
+        f.write_text("#!/bin/bash\n" + body + "\n", encoding="utf-8", newline="\n")
+        f.chmod(0o755)
+    script = f'PATH="{sh_path(folder)}"; unset SDD_PYTHON; set -- -c "print(1)"; . "{(ROOT / "scripts/py.sh").as_posix()}"'
+    return subprocess.run([bash(), "--noprofile", "-c", script], capture_output=True, text=True, encoding="utf-8")
+
+
+def sh_path(p: Path) -> str:
+    s = p.as_posix()
+    return f"/{s[0].lower()}{s[2:]}" if s[1:2] == ":" else s
+
+
+REAL = Path(sys.executable).as_posix()
+STORE_ALIAS = "exit 49"
+RUNS = 'echo "$0" | { read -r n; echo "${n##*/}"; }; ' + f'"{REAL}" "$@"'
+
+
+def claims(version: str) -> str:
+    """A Python that reports the given version when the launcher asks."""
+    return f"""[ "$1" = -c ] && [[ "$2" == *version_info* ]] && exec "{REAL}" -c 'import sys; sys.version_info = {version}; exec(sys.argv[1])' "$2"
+echo chosen"""
+
+
+def test_launcher_skips_aliases_and_finds_the_next_name(tmp_path):
+    r = find_python(tmp_path, {"python3": STORE_ALIAS, "python": RUNS})
+    assert r.stdout.split() == ["python", "1"], r.stderr
+
+
+def test_launcher_uses_the_windows_py_command(tmp_path):
+    r = find_python(tmp_path, {"python3": STORE_ALIAS, "py": f'[ "$1" = -3 ] || exit 3; shift; "{REAL}" "$@"'})
+    assert r.stdout.strip() == "1", r.stderr
+
+
+@pytest.mark.parametrize("version, rc", [("(3, 10, 9)", 127), ("(3, 11, 0)", 0)])
+def test_launcher_needs_python_3_11(tmp_path, version, rc):
+    r = find_python(tmp_path, {"python3": claims(version)})
+    assert (r.returncode, "chosen" in r.stdout) == (rc, rc == 0), r.stderr
+
+
 def test_hooks_and_mcp_server_use_the_launcher():
     hooks = (ROOT / "hooks/hooks.json").read_text(encoding="utf-8")
     commands = [h["command"] for ev in json.loads(hooks)["hooks"].values() for e in ev for h in e["hooks"]]
@@ -355,6 +542,28 @@ def test_hash_ignores_line_endings_and_nothing_else():
     assert lib.tree_digest([("a", b"\0\r\n")]) != lib.tree_digest([("a", b"\0\n")])
 
 
+def test_record_from_before_the_change_stays_valid(tmp_path):
+    p = project(tmp_path)
+    (p / "docs/source").mkdir(parents=True)
+    (p / "docs/source/a.rst").write_bytes(b"A\r\n=\r\n")
+    head = commit(p, "stored with windows endings")
+    import hashlib
+    old = hashlib.sha256(f"docs/source/a.rst\0{hashlib.sha256(b'A' + bytes([13, 10]) + b'=' + bytes([13, 10])).hexdigest()}\n".encode()).hexdigest()
+    assert old == lib.tree_hash(p, FEAT, RUN, raw=True) == lib.tree_hash_at(p, head, FEAT, RUN, raw=True) != lib.tree_hash(p, FEAT, RUN)
+    epic = {"id": "e", "labels": [f"base={head}", f"feat={FEAT}", f"run={RUN}"]}
+    (tmp_path / "e.json").write_text(json.dumps([epic]), encoding="utf-8")
+
+    def tree_errors(recorded: str) -> str:
+        site_mod = load_site()
+        row = "   * - " + "\n     - ".join([RUN, "design", "1", head, f"{head}..{head}", recorded, r"\-", "0", "ok"]) + "\n"
+        write(p, "docs/source/security/reviews.rst", site_mod.REVIEWS_RST + row)
+        r = subprocess.run([sys.executable, str(ROOT / "scripts/security_gate.py"), "check", "--feature", FEAT, "--stage", "design", "--epic", "e", "--main", "main",
+                            "--bd-json", str(tmp_path / "e.json"), "--repo", str(p)], capture_output=True, text=True, encoding="utf-8")
+        return r.stderr
+    assert "tree sha256 differs" not in tree_errors(old)
+    assert "tree sha256 differs" in tree_errors("0" * 64)
+
+
 def test_rules_of_working_are_protected_by_default(tmp_path):
     assert lib.protected_hits(tmp_path, ["docs/ways-of-working/rules.md"]) == ["docs/ways-of-working/rules.md"]
 
@@ -365,7 +574,7 @@ def header_errors(text: str, folder: str) -> list[str]:
     m = re.match(r"---\n(.*?)\n---\n", text, re.S)
     if not m:
         return ["header does not start on line 1"]
-    errs = [f"no {k}" for k in ("name", "description") if not re.search(rf"^{k}: *\S", m.group(1), re.M)]
+    errs = [f"no {k}" for k in ("name", "description") if not re.search(rf"^{k}: *(?:[>|][+-]?\s+)?[^\s>|]", m.group(1), re.M)]
     return errs + ([] if f"name: {folder}\n" in m.group(1) + "\n" else ["name differs from folder"])
 
 
@@ -377,6 +586,7 @@ def test_skill_header_is_on_line_one(path):
     text = path.read_text(encoding="utf-8")
     assert header_errors(text, path.parent.name) == []
     assert header_errors("<!-- comment -->\n" + text, path.parent.name)
+    assert header_errors(f"---\nname: {path.parent.name}\ndescription: >\n---\n", path.parent.name)
 
 
 def portability_errors(t: str) -> list[str]:
@@ -384,7 +594,10 @@ def portability_errors(t: str) -> list[str]:
         "python called by name": r"(?:^|[\s(`])python3? (?!3|environment|venv)[-\"\w<$]",
         "hardcoded default branch": r"--main main\b",
         "id read from the list output": r"bd list[^\n]*\|\s*head",
-        "relative plugin path": r"Read `?skills/",
+        "relative plugin path": r"(?<!own )`skills/[a-zA-Z/-]+\.md`",
+        "Linux-only grep": r"grep -\w*P",
+        "finished issues left out": r'bd list[^\n]*agent=(?!.*--all)',
+        "a failed lookup goes on": r"--epic FEAT-XXX\)(?! \|\| \{[^\n]*exit 1)",
         "helpers read from the project": r"CLAUDE_PROJECT_DIR\}?/src",
         "make is needed": r"&& make ",
     }
@@ -397,8 +610,8 @@ def test_skill_text_works_in_any_project(name):
 
 
 def test_portability_check_detects_the_old_wording():
-    old = 'python3 "$GATE" check --main main\nE=$(bd list --type epic | head -1)\nRead skills/rules/RULES.md\n"$CLAUDE_PROJECT_DIR/src"\ncd docs && make html\n'
-    assert len(portability_errors(old)) == 6
+    old = 'python3 "$GATE" check --main main\nE=$(bd list --type epic | head -1)\nRead `skills/rules/RULES.md`\ngrep -oP x\nbd list --label "agent=coder"\nE=$(x --epic FEAT-XXX) || echo stop\n"$CLAUDE_PROJECT_DIR/src"\ncd docs && make html\n'
+    assert len(portability_errors(old)) == 9
 
 
 def test_setup_asks_once_and_before_the_interview():

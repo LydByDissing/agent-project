@@ -1,6 +1,6 @@
 # [origin ref=run-956e3267 req=REQ-NEW-PROJECTS-002,REQ-NEW-PROJECTS-003,REQ-NEW-PROJECTS-007 c4=sdd_skills/sdd_orchestrator]
 #   [intent]Checks what a /sdd run needs before the interview, lists what setup would add, adds it on request, and answers small questions about the project (default branch, open epic).[/intent]
-#   [inv]Without --add nothing in the project is changed.[/inv]
+#   [inv]Without --add no project file is changed; the default branch is remembered in .git/config.[/inv]
 # [/origin]
 """Check that a project is ready for /sdd.
 
@@ -8,6 +8,7 @@
     preflight.py --add              add what the list marks as "add"
     preflight.py --default-branch   print the default branch
     preflight.py --epic FEAT-XXX    print the id of the open epic, or nothing
+    preflight.py --label EPIC KEY   print the value of the epic's KEY= label
 
 Lines start with "ok", "add" (setup can add it), "fix" (the operator must) or
 "warn". Exit code: 0 ready, 3 something to add, 4 something to fix.
@@ -41,18 +42,33 @@ def site():
     return mod
 
 
+BRANCH_KEY = "sdd.defaultBranch"
+
+
+def is_branch(repo: Path, name: str) -> bool:
+    return bool(name) and run(["git", "rev-parse", "--verify", "--quiet", f"refs/heads/{name}"], repo)[0] == 0
+
+
 def default_branch(repo: Path) -> str:
     rc, out = run(["git", "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"], repo)
     if rc == 0 and out.startswith("origin/"):
         name = out.removeprefix("origin/")
-        if run(["git", "rev-parse", "--verify", "--quiet", f"refs/heads/{name}"], repo)[0] == 0:
+        if is_branch(repo, name):
             return name
         return out  # no local copy: the remote-tracking name resolves
-    for name in ("main", "master"):
-        if run(["git", "rev-parse", "--verify", "--quiet", f"refs/heads/{name}"], repo)[0] == 0:
+    told = [run(["git", "config", "--get", key], repo)[1] for key in (BRANCH_KEY, "init.defaultBranch")]
+    for name in (told[0], "main", "master", told[1]):
+        if is_branch(repo, name):
             return name
     heads = run(["git", "for-each-ref", "--format=%(refname:short)", "refs/heads"], repo)[1].split()
+    heads = [h for h in heads if not h.startswith("feat/")]  # /sdd creates those
     return heads[0] if len(heads) == 1 else ""
+
+
+def remember_branch(repo: Path, name: str) -> None:
+    """Keep the answer in .git/config: once a feature branch exists it can no longer be worked out."""
+    if is_branch(repo, name) and run(["git", "config", "--get", BRANCH_KEY], repo)[1] != name:
+        run(["git", "config", BRANCH_KEY, name], repo)
 
 
 def bd_json(repo: Path, *args: str):
@@ -69,6 +85,16 @@ def open_epic(repo: Path, feat: str) -> str:
     if len(rows) > 1:
         raise RuntimeError(f"more than one open epic for {feat}: {', '.join(r['id'] for r in rows)}")
     return rows[0]["id"] if rows else ""
+
+
+def epic_label(repo: Path, epic: str, key: str) -> str:
+    """Value of one label. Notes can hold the same text, so only the label list counts."""
+    rows = bd_json(repo, "show", epic)
+    row = (rows[0] if rows else {}) if isinstance(rows, list) else rows
+    vals = [x.split("=", 1)[1] for x in row.get("labels") or [] if x.startswith(f"{key}=")]
+    if len(vals) != 1:
+        raise RuntimeError(f"epic {epic} has {len(vals)} {key}= labels, expected 1")
+    return vals[0]
 
 
 def bd_init(repo: Path) -> None:
@@ -88,7 +114,7 @@ def check(repo: Path) -> list[tuple[str, str]]:
         res.append(("fix", "no commit yet: make a first commit, the run needs a commit to start from"))
     else:
         br = default_branch(repo)
-        res.append(("ok", f"default branch {br}") if br else ("fix", "default branch unknown: run git remote set-head origin --auto"))
+        res.append(("ok", f"default branch {br}") if br else ("fix", f"default branch unknown: run git config {BRANCH_KEY} <name of the branch>"))
     rc, out = run(["bd", "--version"], repo)
     ver = re.search(r"(\d+)\.(\d+)", out)
     if rc == 127:
@@ -103,6 +129,7 @@ def check(repo: Path) -> list[tuple[str, str]]:
             res.append(("ok", f"bd {ver[0]}"))
         except (RuntimeError, ValueError) as e:
             res.append(("fix", f"bd cannot read .beads/ in this project ({e}): run bd doctor"))
+    res += [("fix", m) for m in site().problems(repo)]
     res += [("add", m) for m in site().missing(repo)]
     res += [("warn", n) for n in site().notes(repo)]
     if not run(["git", "remote"], repo)[1]:
@@ -120,15 +147,20 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--add", action="store_true")
     p.add_argument("--default-branch", action="store_true")
     p.add_argument("--epic")
+    p.add_argument("--label", nargs=2, metavar=("EPIC", "KEY"))
     a = p.parse_args(argv)
     repo = Path(a.repo).resolve()
     try:
         if a.default_branch:
             br = default_branch(repo)
+            remember_branch(repo, br)
             print(br)
             return 0 if br else 1
         if a.epic:
             print(open_epic(repo, a.epic))
+            return 0
+        if a.label:
+            print(epic_label(repo, *a.label))
             return 0
         res = check(repo)
         if a.add and not any(k == "fix" for k, _ in res):

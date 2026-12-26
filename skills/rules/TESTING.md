@@ -205,7 +205,7 @@ If an acceptance criterion has no test: the task is not done.
 ## See Also
 
 - `skills/arch-review/scripts/lint_tests.py` — static sensor
-- `skills/rules/RULES.md` — code style and model selection
+- `RULES.md`, next to this file — code style and model selection
 
 ---
 

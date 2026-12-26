@@ -45,7 +45,9 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/rules/RULES.md` and
 The plugin is installed at `${CLAUDE_PLUGIN_ROOT}` and the project is at
 `${CLAUDE_PROJECT_DIR}`. Claude Code fills in these two paths only in a skill that it
 loads itself. In a file you open by path, and in shell variables, they stay empty or
-unfilled: write the paths above into every command.
+unfilled: write the paths above into every command. A shell variable you set yourself
+(`EPIC_ID`, `RUN_ID`, `MAIN_BRANCH`) is gone in the next Bash call: set it again there,
+or write its value.
 
 ---
 
@@ -160,7 +162,7 @@ for L in "feat=FEAT-XXX" "phase=docs" "run=$RUN_ID" "reset-count=0"; do bd label
 bd show $EPIC_ID | grep "phase="
 
 # Advance phase: remove the old phase label, then add the new one
-OLD=$(bd show $EPIC_ID --json | grep -oP 'phase=\K[a-z-]+' | head -1)
+OLD=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/preflight.py" --repo "$CLAUDE_PROJECT_DIR" --label $EPIC_ID phase)
 bd label remove $EPIC_ID "phase=$OLD"
 bd label add $EPIC_ID "phase=plan"
 ```
@@ -168,8 +170,8 @@ bd label add $EPIC_ID "phase=plan"
 ### Phase changes
 
 Every phase change removes the old phase label with `bd label remove` before
-adding the new one, so the epic carries exactly one `phase=` label. Verify with
-`bd show $EPIC_ID --json | grep -o 'phase=[a-z-]*'` (one line). Never leave two.
+adding the new one, so the epic carries exactly one `phase=` label. Verify with the
+`--label $EPIC_ID phase` command above, which fails unless there is exactly one.
 
 ### Base
 
@@ -266,15 +268,19 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/prefli
 - `fix` lines: something only the operator can solve. Show them with their remedy and
   stop.
 - `add` lines: setup can add this. Show the whole list and ask once with one yes or no
-  question whether to add it. After a yes, switch to the feature branch (see below),
-  run the same command with `--add`, check that it reports no more `add` lines, and
-  commit what it added as one commit of its own, before any other work. After a no,
-  stop and say what is missing. Do not add part of it.
+  question whether to add it. After a yes, get the default branch (below), switch to the
+  feature branch, run the same command with `--add`, check that it reports no more
+  `add` lines, and commit what it added as one commit of its own, before any other
+  work. Leave out changes that were in `git status` before. If one of the files on the
+  list already has uncommitted changes, ask the operator to commit those first. When
+  only `docs/.venv` was missing there is nothing to commit. After a no, stop and say
+  what is missing. Do not add part of it.
 - `warn` lines: mention them once and go on.
 
 Nothing to add or fix: say nothing and ask nothing.
 
-The gate needs the project's default branch. Get it once per session:
+The gate needs the project's default branch. Run this before you create the feature
+branch, because it remembers the answer for later calls:
 
 ```bash
 MAIN_BRANCH=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/preflight.py" --repo "$CLAUDE_PROJECT_DIR" --default-branch)
@@ -291,20 +297,20 @@ if [ -n "$EXTERNAL_REF" ]; then
 fi
 
 # Check for existing epic
-EPIC_ID=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/preflight.py" --repo "$CLAUDE_PROJECT_DIR" --epic FEAT-XXX) || echo "stop: the epic could not be read"
+EPIC_ID=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/preflight.py" --repo "$CLAUDE_PROJECT_DIR" --epic FEAT-XXX) || { echo "stop: the epic could not be read"; exit 1; }
 
 if [ -z "$EPIC_ID" ]; then
   EPIC_ID=$(bd create --type epic --silent $EPIC_CREATE_OPTS "SDD: FEAT-XXX — <feature title>")
   for L in "feat=FEAT-XXX" "phase=docs" "run=$RUN_ID" "reset-count=0"; do bd label add $EPIC_ID "$L"; done   # one label per call
 else
-  RUN_ID=$(bd show $EPIC_ID --json | grep -oP 'run=\K[0-9a-f]{8}' | head -1)   # resume: keep the epic's run id
+  RUN_ID=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/preflight.py" --repo "$CLAUDE_PROJECT_DIR" --label $EPIC_ID run)   # resume: keep the epic's run id
 fi
 
 # after the operator approved the brief (section 1): label its base and file name
 bd label add $EPIC_ID "base=<confirmed sha>"
 bd label add $EPIC_ID "brief=<file name>"
 
-CURRENT_PHASE=$(bd show $EPIC_ID --json | grep -oP "phase=\K[a-z-]+" | head -1)
+CURRENT_PHASE=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/preflight.py" --repo "$CLAUDE_PROJECT_DIR" --label $EPIC_ID phase)
 ```
 
 Resume from `CURRENT_PHASE`. Do not re-run completed phases.
@@ -791,7 +797,7 @@ the brief check in section 1.
 For stalled conductor runs:
 
 ```bash
-bd list --label "run=$RUN_ID" --status open
+bd list --label "run=$RUN_ID" --status open --limit 0
 ```
 
 Before resuming, run the security gate check live again: `--stage design` when

@@ -79,16 +79,16 @@ turn, never earlier, never by a worker:
 - Hash a brief (everything above `## Open questions`, without `Approved:`):
 
   ```
-  tr -d '\r' < <file> | sed '/^## Open questions/,$d' | grep -v '^Approved:' | sha256sum
+  awk '{sub(/\r$/,"")}1' <file> | sed '/^## Open questions/,$d' | grep -v '^Approved:' | sha256sum
   ```
 
 - Hash `rules.md` (the whole file, without `Approved:`):
 
   ```
-  tr -d '\r' < <file> | grep -v '^Approved:' | sha256sum
+  awk '{sub(/\r$/,"")}1' <file> | grep -v '^Approved:' | sha256sum
   ```
 
-- `tr` removes Windows line endings, which git may add on checkout. They do not count
+- `awk` removes Windows line endings, which git may add on checkout. They do not count
   as a change.
 - Brief structure check, before hashing: exactly one `## Open questions`
   heading. Above it, in this order: Goal, Why, Done when, Not in scope, When in

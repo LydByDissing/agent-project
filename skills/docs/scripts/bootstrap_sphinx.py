@@ -18,6 +18,7 @@ never touches the system Python.
 """
 
 import argparse
+import fnmatch
 import json
 import os
 import re
@@ -74,17 +75,35 @@ SECURITY_CONF = SECURITY_MARK + '''
 import logging as _logging
 import re as _re
 
+if not {"sphinx_needs", "sphinxcontrib.needs"} & set(globals().get("extensions", [])):
+    extensions = [*globals().get("extensions", []), "sphinx_needs"]
+
 _sec_types = [
+    dict(directive="feat", title="Feature", prefix="FEAT-", color="#BFD8D2", style="node"),
+    dict(directive="req", title="Requirement", prefix="REQ-", color="#FEDCD2", style="node"),
+    dict(directive="adr", title="Architecture Decision Record", prefix="ADR-", color="#DF744A", style="node"),
     dict(directive="threat", title="Threat", prefix="THREAT-", color="#F2B8B5", style="node"),
     dict(directive="risk", title="Accepted Risk", prefix="RISK-", color="#F7D9A8", style="node"),
 ]
-_types = globals().get("needs_types", [])
+# Setting needs_types replaces the types sphinx-needs has by default, so name them too.
+_types = globals().get("needs_types") or [
+    dict(directive="req", title="Requirement", prefix="R_", color="#BFD8D2", style="node"),
+    dict(directive="spec", title="Specification", prefix="S_", color="#FEDCD2", style="node"),
+    dict(directive="impl", title="Implementation", prefix="I_", color="#DF744A", style="node"),
+    dict(directive="test", title="Test Case", prefix="T_", color="#DCB239", style="node"),
+    dict(directive="need", title="Need", prefix="N_", color="#9856a5", style="node"),
+]
 if isinstance(_types, dict):
     needs_types = {**{t["directive"]: {k: v for k, v in t.items() if k != "directive"} for t in _sec_types}, **_types}
 else:
     needs_types = list(_types) + [t for t in _sec_types if t["directive"] not in {x["directive"] for x in _types}]
 
 _sec_fields = {
+    "rationale": "WHY this requirement or decision exists",
+    "acceptance": "Testable criterion, copied verbatim into bd task [accept]",
+    "non_goal": "What this requirement explicitly does NOT cover",
+    "c4_component": "C4 L3 component id that owns this requirement",
+    "c4_container": "C4 L2 container this component lives in",
     "c4_scope": "Space-separated component/container ids, or 'system'",
     "stride": "Threat: STRIDE category (S, T, R, I, D, E)",
     "mitigation": "Threat: how it is mitigated, or why not",
@@ -95,24 +114,33 @@ _sec_fields = {
     "supersedes": "Threat/Risk: id of the record this one replaces",
 }
 needs_fields = {
-    **{k: {"schema": {"type": "string"}, "default": "", "description": v} for k, v in _sec_fields.items()},
+    **{k: {"schema": {"type": "string"}, "default": "", "description": v} for k, v in _sec_fields.items()
+       if k not in globals().get("needs_extra_options", [])},
     **globals().get("needs_fields", {}),
 }
 
 _id_regex = globals().get("needs_id_regex", "^[A-Z0-9_]{5,}")
-if not all(_re.match(_id_regex, i) for i in ("THREAT-A-001", "RISK-001")):
-    needs_id_regex = f"(?:{_id_regex})|^(THREAT|RISK)-[A-Z0-9-]+"
+if not all(_re.match(_id_regex, i) for i in ("FEAT-A", "REQ-A-001", "ADR-001", "THREAT-A-001", "RISK-001")):
+    needs_id_regex = f"(?:{_id_regex})|^(FEAT|REQ|ADR|THREAT|RISK)-[A-Z0-9-]+"
 
 
 class _SecurityWarnings(_logging.Handler):
-    def __init__(self):
+    def __init__(self, srcdir):
         super().__init__(_logging.WARNING)
         self.hits = []
+        self.folder = str(srcdir).replace("\\\\", "/").rstrip("/").lower() + "/security/"
 
     def emit(self, record):
-        loc = str(getattr(record, "location", "") or "").replace("\\\\", "/")
+        loc = getattr(record, "location", None) or ""
+        if isinstance(loc, tuple):  # (page, line), before Sphinx turns it into a path
+            loc = loc[0] or ""
+        elif not isinstance(loc, str):
+            from sphinx.util.logging import get_node_location
+
+            loc = get_node_location(loc) or ""
+        loc = loc.replace("\\\\", "/")
         msg = record.getMessage()
-        if "security/" in loc or "security/" in msg.replace("\\\\", "/"):
+        if loc.startswith("security/") or self.folder in f"{loc} {msg}".replace("\\\\", "/").lower():
             self.hits.append(f"{loc}: {msg}")
 
 
@@ -124,7 +152,7 @@ def setup(app):
     from sphinx.errors import ExtensionError
 
     meta = _setup_before(app) if _setup_before else None
-    h = _SecurityWarnings()
+    h = _SecurityWarnings(app.srcdir)
     _logging.getLogger("sphinx").addHandler(h)
 
     def fail(app, exc):
@@ -563,9 +591,25 @@ def venv_python(docs: Path) -> Path:
     return docs / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
+def packages(docs: Path) -> list[str]:
+    """What the plugin itself needs, also when the project's requirements.txt does not name it."""
+    conf = read(docs / "source" / "conf.py")
+    return ["sphinx>=7.0", "sphinx-needs>=7.0"] + (["furo"] if not conf or re.search(r"\bfuro\b", conf) else [])
+
+
+VENV_CHECK = """
+import importlib, sys
+from importlib.metadata import version
+for m in sys.argv[1:]:
+    importlib.import_module(m)
+sys.exit(int(version("sphinx-needs").split(".")[0]) < 7)
+"""
+
+
 def venv_ready(docs: Path) -> bool:
     py = venv_python(docs)
-    return py.exists() and subprocess.run([str(py), "-c", "import sphinx, sphinx_needs, furo"], capture_output=True).returncode == 0
+    mods = [re.split("[>=]", p)[0].replace("-", "_") for p in packages(docs)]
+    return py.exists() and subprocess.run([str(py), "-c", VENV_CHECK, *mods], capture_output=True).returncode == 0
 
 
 def conf_complete(text: str) -> bool:
@@ -593,9 +637,27 @@ def absent_pages(src: Path) -> list[str]:
     return pages
 
 
+def links_to(entry: str, page: str) -> bool:
+    m = re.search(r"<([^<>]+)>$", entry)
+    want = (m.group(1) if m else entry).lstrip("/").removesuffix(".rst").split("/")
+    have = page.split("/")
+    return "**" in want or (len(want) == len(have) and all(map(fnmatch.fnmatchcase, have, want)))
+
+
 def unlinked(src: Path) -> list[str]:
-    root = read(src / "index.rst")
-    return [d for d in NEEDED_LINKS if not re.search(rf"^\s+(.*<)?{d}>?\s*$", root, re.M)]
+    entries = [ln.strip() for ln in read(src / "index.rst").splitlines() if ln[:1].isspace() and ln.strip()]
+    return [d for d in NEEDED_LINKS if not any(links_to(e, d) for e in entries)]
+
+
+def problems(repo: Path) -> list[str]:
+    """A site this script cannot complete without guessing. Nothing is added to it."""
+    src = repo / SOURCE_DIR
+    if not (src / "conf.py").exists():
+        return []
+    m = re.search(r"^(?:root_doc|master_doc)\s*=\s*[\"']([^\"']+)", read(src / "conf.py"), re.M)
+    if (m and m.group(1) != "index") or not (src / "index.rst").exists():
+        return ["docs/source/index.rst is not the home page of this docs site: setup can only complete a site that starts there"]
+    return []
 
 
 def missing(repo: Path) -> list[str]:
@@ -610,7 +672,7 @@ def missing(repo: Path) -> list[str]:
         out += [f"docs/source/{p}: new page" for p in absent_pages(src)]
         out += [f"docs/source/index.rst: link to {d}, at the end" for d in unlinked(src)]
     if not venv_ready(repo / DOCS_DIR):
-        out.append("docs/.venv: Python environment for the docs, with the packages in docs/requirements.txt (download)")
+        out.append("docs/.venv: Python environment for the docs, with Sphinx, sphinx-needs 7 or newer and the packages in docs/requirements.txt (download)")
     return out + [f".gitignore: {e}" for e in no_ignores(repo)]
 
 
@@ -619,6 +681,9 @@ def notes(repo: Path) -> list[str]:
     src = repo / SOURCE_DIR
     out = []
     m = re.search(r"^sphinx-needs\s*(>=\s*([0-6])(\.\d+)*)?\s*$", read(repo / DOCS_DIR / "requirements.txt"), re.M)
+    reqs = read(repo / DOCS_DIR / "requirements.txt")
+    if reqs and not re.search(r"^sphinx-needs\b", reqs, re.M | re.I):
+        out.append("docs/requirements.txt: add sphinx-needs>=7.0, other builds of this site need it too")
     if m:
         out.append("docs/requirements.txt: raise sphinx-needs to >=7.0, needs_fields does not exist in older versions")
     if ":id: ADR-001" in (t := read(src / "specs" / "adrs" / "adr-001-example.rst")) and "Example Decision" in t:
@@ -633,9 +698,13 @@ def setup_venv(docs_dir: Path) -> None:
     if not venv_python(docs_dir).exists():
         print(f"  create {docs_dir / '.venv'}  (Python venv)")
         subprocess.run([sys.executable, "-m", "venv", str(docs_dir / ".venv")], check=True)
+    py = str(venv_python(docs_dir))
+    if subprocess.run([py, "-m", "pip", "--version"], capture_output=True).returncode != 0:  # an earlier attempt stopped halfway
+        if subprocess.run([py, "-m", "ensurepip"], capture_output=True).returncode != 0:
+            raise RuntimeError("docs/.venv has no pip: install your system's Python venv package (python3-venv on Debian and Ubuntu) and run this again")
     req = docs_dir / "requirements.txt"
     print(f"  pip install -r {req} (into venv) ...")
-    subprocess.run([str(venv_python(docs_dir)), "-m", "pip", "install", "-r", str(req), "-q", "--disable-pip-version-check"], check=True)
+    subprocess.run([py, "-m", "pip", "install", "-r", str(req), *packages(docs_dir), "-q", "--disable-pip-version-check"], check=True)
 
 
 def write_if_missing(path: Path, content: str) -> None:
@@ -666,6 +735,8 @@ def detect_project_name() -> str:
 
 def add(repo: Path) -> None:
     """Create the site, or add only what missing() lists."""
+    if blocked := problems(repo):
+        raise RuntimeError(blocked[0])
     cwd = Path.cwd()
     os.chdir(repo)
     try:
@@ -752,10 +823,17 @@ def main(argv: list[str] | None = None) -> int:
     if a.build:
         return build(repo)
     if a.check:
+        if blocked := problems(repo):
+            print(f"fix  {blocked[0]}")
+            return 4
         gaps = missing(repo)
         print("\n".join([f"add  {m}" for m in gaps] + [f"warn {n}" for n in notes(repo)]) or "ok   docs site is complete")
         return 3 if gaps else 0
-    add(repo)
+    try:
+        add(repo)
+    except (RuntimeError, subprocess.CalledProcessError) as err:
+        print(f"bootstrap_sphinx: {err}", file=sys.stderr)
+        return 4
     here = Path(__file__).resolve()
     print(f"""
 Done. Next steps:
