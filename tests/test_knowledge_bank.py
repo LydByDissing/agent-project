@@ -118,7 +118,9 @@ def markup_hits(tmp_path: Path, text: str) -> bool:
     pat = re.search(r"grep -nE '([^']+)' \$PAGES", kb()).group(1)
     f = tmp_path / "p.rst"
     f.write_text(text, encoding="utf-8", newline="\n")
-    r = subprocess.run(["grep", "-nE", pat, str(f)], capture_output=True)
+    pf = tmp_path / "pattern.txt"  # a file, because Windows changes backslashes in arguments
+    pf.write_text(pat + "\n", encoding="utf-8", newline="\n")
+    r = subprocess.run(["grep", "-nE", "-f", pf.name, f.name], cwd=tmp_path, capture_output=True)
     assert r.returncode in (0, 1), r.stderr
     return r.returncode == 0
 
