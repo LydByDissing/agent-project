@@ -3,7 +3,7 @@ Works in New Projects and on Windows
 
 .. feat:: Works in New Projects and on Windows
    :id: FEAT-NEW-PROJECTS
-   :status: draft
+   :status: approved
 
    ``/sdd`` can start in an empty project, complete an older one after one
    question, and run on Linux, macOS and Windows.
@@ -14,7 +14,7 @@ Requirements
 .. req:: A new docs site is complete
    :id: REQ-NEW-PROJECTS-001
    :links: FEAT-NEW-PROJECTS
-   :status: draft
+   :status: approved
    :rationale: A run needs every record type and page it writes to.
    :acceptance: Given a project without a docs site, bootstrap creates one
        with the threat and risk types, their fields and id prefixes, the
@@ -33,7 +33,7 @@ Requirements
 .. req:: Older projects are completed after one question
    :id: REQ-NEW-PROJECTS-002
    :links: FEAT-NEW-PROJECTS
-   :status: draft
+   :status: approved
    :rationale: The operator chose to be asked before an existing project is
        changed.
    :acceptance: Given a project where parts are missing, a check lists them
@@ -53,7 +53,7 @@ Requirements
 .. req:: Preconditions are checked before the interview
    :id: REQ-NEW-PROJECTS-003
    :links: FEAT-NEW-PROJECTS
-   :status: draft
+   :status: approved
    :rationale: A run should not fail late on something that could be seen at
        the start.
    :acceptance: Before the interview, ``/sdd`` checks for a commit to start
@@ -72,7 +72,7 @@ Requirements
 .. req:: Skill headers are readable
    :id: REQ-NEW-PROJECTS-004
    :links: FEAT-NEW-PROJECTS
-   :status: draft
+   :status: approved
    :rationale: Claude Code reads a skill header only when it starts on line 1.
    :acceptance: Every ``SKILL.md`` starts with its header on line 1 and has a
        name and a description. A test fails for a file with anything above it.
@@ -85,7 +85,7 @@ Requirements
 .. req:: Python is found on every system
    :id: REQ-NEW-PROJECTS-005
    :links: FEAT-NEW-PROJECTS
-   :status: draft
+   :status: approved
    :rationale: The command is called python3, python or py depending on the
        system.
    :acceptance: Hooks and skill commands start Python through one launcher
@@ -102,7 +102,7 @@ Requirements
 .. req:: Fingerprints ignore line endings
    :id: REQ-NEW-PROJECTS-006
    :links: FEAT-NEW-PROJECTS
-   :status: draft
+   :status: approved
    :rationale: Git changes line endings on Windows, so equal files get
        different fingerprints.
    :acceptance: The tree hash and the approval hashes are the same for a file
@@ -120,7 +120,7 @@ Requirements
 .. req:: Skills work from any project and bd version
    :id: REQ-NEW-PROJECTS-007
    :links: FEAT-NEW-PROJECTS
-   :status: draft
+   :status: approved
    :rationale: Text that assumes this repo or one tool version breaks
        elsewhere.
    :acceptance: Skill text refers to plugin files through the plugin root,

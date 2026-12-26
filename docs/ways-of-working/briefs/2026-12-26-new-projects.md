@@ -38,6 +38,7 @@ Prefer adding a missing piece over changing an existing one, one code path for a
 - Approval covers the draft spec and ADR-010, and the edits they describe to `skills/**`, `agents/**`, `hooks/**`, `mcp-servers.json`, `.claude-plugin/plugin.json`, `scripts/security_gate.py`, `scripts/security_gate_lib.py`, their tests and `docs/requirements.txt`. It also covers pushing the feature branch and opening the PR.
 
 Budget: 8 hours or 3 resets, whichever comes first
+Approved: 2026-12-26 by operator, sha256=09dca1d74c2dab64a4b6952172748a256aa61a37865e0563ce395213290cba84, answer="approve the brief and spec, start building"
 
 ## Open questions
 

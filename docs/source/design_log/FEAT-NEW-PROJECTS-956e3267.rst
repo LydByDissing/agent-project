@@ -32,3 +32,8 @@ project (recommended); full live run; automated tests only.
 
 **User**: Fresh sample project.
 
+**Agent**: Do you approve this brief and spec, including edits to the skills,
+agents, hooks, MCP config, security gate scripts, tests and
+``docs/requirements.txt``, pushing the branch and opening a PR?
+
+**User**: approve the brief and spec, start building

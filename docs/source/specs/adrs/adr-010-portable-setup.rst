@@ -3,7 +3,7 @@ ADR-010: One launcher and one setup script for every system
 
 .. adr:: One launcher and one setup script for every system
    :id: ADR-010
-   :status: draft
+   :status: accepted
    :c4_scope: sdd_orchestrator docs_skill security_review conductor sdd_skills
 
    **Context**: The plugin calls ``python3`` directly, uses Linux folder names
