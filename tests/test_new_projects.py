@@ -408,3 +408,17 @@ def test_setup_asks_once_and_before_the_interview():
     for c in ("ask once with one yes or no question", "one commit of its own", "After a no, stop and say what is missing", "Nothing to add or fix: say nothing and ask nothing"):
         assert c in flat
     assert t.index("**Preflight**") < t.index("### 1. Interview and intent brief")
+
+
+def test_shell_scripts_keep_linux_line_endings_on_a_windows_checkout(tmp_path):
+    p = project(tmp_path, crlf=True)
+    write(p, "a.sh", "echo hi\n")
+    commit(p, "script")
+
+    def checkout() -> bytes:
+        (p / "a.sh").unlink()
+        git(p, "checkout", "--", "a.sh")
+        return (p / "a.sh").read_bytes()
+    assert b"\r\n" in checkout()  # what happens without the rule
+    shutil.copy(ROOT / ".gitattributes", p / ".gitattributes")
+    assert b"\r\n" not in checkout()

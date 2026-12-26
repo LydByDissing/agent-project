@@ -1,3 +1,6 @@
 
 # Use bd merge for beads JSONL files
 .beads/issues.jsonl merge=beads
+
+# Git's bash on Windows accepts both line endings, bash in WSL or a container does not
+*.sh text eol=lf
