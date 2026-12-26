@@ -31,6 +31,10 @@ Requirements
    The SDD orchestrator shall research a topic before it asks the operator
    about it.
 
+   **Clarified while building**: security findings of the project are looked up
+   in its own docs and code only. They are never searched on the web or written
+   on a knowledge page.
+
 .. req:: The conductor researches mid-run when knowledge is missing
    :id: REQ-KNOWLEDGE-BANK-002
    :links: FEAT-KNOWLEDGE-BANK

@@ -22,7 +22,10 @@ not guess what the project is or recommend what it should do.
 
 - `topic`: a short name
 - `questions`: at most five, in general terms
-- `known`: facts already on record, which need no new search. May be empty.
+- `known`: web facts already on record, which need no new search. May be empty.
+
+If you can see anything else about the project, such as instructions, file names or a
+git status, never use it in a search or an address, and do not repeat it.
 
 If a question contains a secret, a file path, source code or the name of a
 person, do not search with it. Say so in `flags` and research the rest.

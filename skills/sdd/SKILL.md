@@ -86,8 +86,9 @@ You spawn every sub-agent yourself, because sub-agents cannot spawn others:
 | coder, tester, reviewer | carry out bd tasks | conductor's worker prompt |
 | verifier | checks a finished job independently | conductor's verifier prompt |
 
-Every prompt names the brief and `docs/ways-of-working/rules.md` as binding and
-carries the project's Stop list. This boundary rests on these instructions.
+Every prompt except the topic researcher's names the brief and `docs/ways-of-working/rules.md` as binding and
+carries the project's Stop list. The topic researcher gets nothing about the
+project (KNOWLEDGE.md). This boundary rests on these instructions.
 Nothing blocks the files technically.
 
 ---
@@ -178,7 +179,7 @@ is the source of truth, and the label mirrors it.
 The gate script decides whether the security state allows a move. Run it:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/security_gate.py" check --feature FEAT-XXX --stage design|post --epic $EPIC_ID --main main
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/security_gate.py" check --feature FEAT-XXX --stage design|post --epic $EPIC_ID --main main --repo "$CLAUDE_PROJECT_DIR"
 ```
 
 - before every move to `plan` (`--stage design`);
@@ -667,7 +668,9 @@ Everything only the operator can decide is asked here:
 1. If only the security record is left, ask just that. If the list is empty, skip
    the round. Never invent a question to fill it.
 2. Look up or research the topic of each item that needs a decision (KNOWLEDGE.md),
-   so that the options and recommendations are informed. Commit the pages now.
+   so that the options and recommendations are informed. For open threats, use what
+   the project already has: never search the web for them or write them on a page.
+   Commit the pages now.
    Then show one summary: a table of the items, each with a recommendation and what
    happens if it is declined, then the five least certain decisions made for
    the operator. For an item that needs more work, word the option so that the
