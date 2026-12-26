@@ -26,7 +26,7 @@ parked list.
 Where steps 3 to 6 show commands, the reviewer uses its own Read and Grep tools.
 It has no shell, so include the tester `[suite]` results in its prompt.
 
-Read `skills/rules/RULES.md` before starting.
+Read `${CLAUDE_PLUGIN_ROOT}/skills/rules/RULES.md` before starting.
 
 ---
 
@@ -88,7 +88,7 @@ bd list --label "run=$RUN_ID" --label "agent=tester"
 Run the static linter:
 
 ```bash
-python skills/arch-review/scripts/lint_tests.py <test_file_1> <test_file_2> ...
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/arch-review/scripts/lint_tests.py" <test_file_1> <test_file_2> ...
 ```
 
 The script exits with code 1 if any critical or major finding exists.
@@ -111,7 +111,7 @@ Agent(
     model="haiku",
     description="Test quality review",
     prompt=f"""
-Read skills/rules/TESTING.md before starting.
+Read ${CLAUDE_PLUGIN_ROOT}/skills/rules/TESTING.md before starting.
 
 Review these test files for quality problems that static analysis cannot catch:
 

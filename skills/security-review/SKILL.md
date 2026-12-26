@@ -48,7 +48,7 @@ except the temporary edit of a sabotage check inside a throwaway worktree. You
 do not reset on your own, and you never post security findings to GitHub
 (the GitHub Bridge must not publish them either).
 
-Read `skills/rules/RULES.md` before starting.
+Read `${CLAUDE_PLUGIN_ROOT}/skills/rules/RULES.md` before starting.
 
 ---
 
@@ -157,7 +157,7 @@ line on its own in that case; show it, do not hide it.
 
 If the script is present at the base and HEAD changed it (`base-path` prints
 `differs`), the orchestrator runs the base version from a throwaway worktree with
-`python -I`, as defined in the sdd skill's "Running the gate check". Do not run an
+`py.sh` and `-I`, as defined in the sdd skill's "Running the gate check". Do not run an
 unverified HEAD copy in its place.
 
 ---
@@ -277,7 +277,7 @@ Rules:
 Run validate **before** the gate and before anything is written.
 
 ```bash
-python3 "$GATE" validate --feature "$FEAT_ID" --findings "$FINDINGS_JSON" --docs "${CLAUDE_PROJECT_DIR:-.}/docs/source"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "$GATE" validate --feature "$FEAT_ID" --findings "$FINDINGS_JSON" --docs "${CLAUDE_PROJECT_DIR:-.}/docs/source"
 ```
 
 - Exit 0: the findings are well-formed and their C4 ids and REQ/THREAT links
@@ -302,8 +302,9 @@ the gate, not written) to
 `:status: open`, a next free `THREAT-<CONTAINER>-NNN` id, `:stride:`,
 `:c4_scope:`, `:mitigation:` and `:links:` from the finding fields, and
 `:severity:` (`crit|high|med|low`) from the finding so the gate can list it.
-The `severity` field is declared in `docs/source/conf.py` by a later task
-(t7); until then Sphinx may warn about it, write it anyway.
+If the page is new, add it to the toctree in
+`docs/source/security/threat-model/index.rst`, or check that the security index lists
+it by a glob.
 
 Every threat's `:links:` must carry **at least one `REQ-...` id of the feature
 under review**, plus any other ids from the finding. A threat without one would
@@ -473,10 +474,10 @@ status stays `open`.
 ```bash
 WT=$(mktemp -d)/wt
 git worktree add --detach "$WT" HEAD
-( cd "$WT" && <apply the disabling edit> && python3 -m pytest <test id> -q ; echo "exit=$?" )   # must fail
+( cd "$WT" && <apply the disabling edit> && <the project's test command> <test id> ; echo "exit=$?" )   # must fail
 ( cd "$WT" && git diff > "$SCRATCH/sabotage-<threat>.patch" )
 git worktree remove --force "$WT"
-git status --porcelain     # must print nothing for the real tree
+git status --porcelain -- . ':!.beads'     # must print nothing for the real tree
 ```
 
 Collect the results for all threats first, because writing evidence makes the tree
@@ -558,7 +559,7 @@ heading as `decisions (agent):`.
    `docs/source/security/**` and the run's design log):
 
    ```bash
-   TREE=$(python3 "$GATE" tree-hash --feature "$FEAT_ID" --run "$RUN_ID" --repo "$CLAUDE_PROJECT_DIR")
+   TREE=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "$GATE" tree-hash --feature "$FEAT_ID" --run "$RUN_ID" --repo "$CLAUDE_PROJECT_DIR")
    HEAD_SHA=$(git rev-parse HEAD)
    ```
 
@@ -567,7 +568,7 @@ heading as `decisions (agent):`.
    check time. `.beads/**` and the run's design log may change afterwards.
 
 2. Add a row to `docs/source/security/reviews.rst`. The row must be a **new**
-   run + stage + review key (never edit an existing row). Columns: Run, Stage,
+   run + stage + review key (never edit an existing row or the header row). Columns: Run, Stage,
    Review, Base, Range (`<previous head>..<HEAD sha>`), Tree, Protected,
    Findings, Outcome. At `stage=design` Tree is the hash and Protected is `-`.
    At `stage=post`, Protected lists every changed protected path that the
@@ -599,8 +600,8 @@ heading as `decisions (agent):`.
    SECURITY_BLOCK_FILE=$(mktemp)    # write the [security] block text (step 12) into it
    WOW_PATHS=""; [ -d docs/ways-of-working ] && WOW_PATHS="docs/ways-of-working"
    [ -d docs/source/knowledge ] && WOW_PATHS="$WOW_PATHS docs/source/knowledge"
-   python3 "$GATE" redact-check --paths docs/source/security $WOW_PATHS --feature "$FEAT_ID" --run "$RUN_ID" --text-file "$COMMIT_MSG_FILE" "$SECURITY_BLOCK_FILE" --repo "$CLAUDE_PROJECT_DIR"
-   python3 "$GATE" append-only --run "$RUN_ID" --working-tree --repo "$CLAUDE_PROJECT_DIR"
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "$GATE" redact-check --paths docs/source/security $WOW_PATHS --feature "$FEAT_ID" --run "$RUN_ID" --text-file "$COMMIT_MSG_FILE" "$SECURITY_BLOCK_FILE" --repo "$CLAUDE_PROJECT_DIR"
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "$GATE" append-only --run "$RUN_ID" --working-tree --repo "$CLAUDE_PROJECT_DIR"
    ```
 
    `--working-tree` compares the pending, uncommitted edits, so an altered
@@ -662,7 +663,7 @@ skill's "Running the gate check" (`base-path` first, then the HEAD check, plus t
 base-worktree run when a gate file `differs`):
 
 ```bash
-python3 "$GATE" check --feature "$FEAT_ID" --stage "$STAGE" --epic "$EPIC_ID" --main main --repo "$CLAUDE_PROJECT_DIR"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "$GATE" check --feature "$FEAT_ID" --stage "$STAGE" --epic "$EPIC_ID" --main "$MAIN_BRANCH" --repo "$CLAUDE_PROJECT_DIR"
 ```
 
 Exit 0 is required to advance (from every run that section requires) to advance. On a non-zero exit, show the error lines and

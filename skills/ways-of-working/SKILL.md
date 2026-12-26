@@ -79,15 +79,17 @@ turn, never earlier, never by a worker:
 - Hash a brief (everything above `## Open questions`, without `Approved:`):
 
   ```
-  sed '/^## Open questions/,$d' <file> | grep -v '^Approved:' | sha256sum
+  tr -d '\r' < <file> | sed '/^## Open questions/,$d' | grep -v '^Approved:' | sha256sum
   ```
 
 - Hash `rules.md` (the whole file, without `Approved:`):
 
   ```
-  grep -v '^Approved:' <file> | sha256sum
+  tr -d '\r' < <file> | grep -v '^Approved:' | sha256sum
   ```
 
+- `tr` removes Windows line endings, which git may add on checkout. They do not count
+  as a change.
 - Brief structure check, before hashing: exactly one `## Open questions`
   heading. Above it, in this order: Goal, Why, Done when, Not in scope, When in
   doubt, Assumptions, and the `Budget:` line. Fail closed if not.
@@ -201,7 +203,7 @@ passes, say nothing and go on.
 3. Propose rules (`learn` format) from this block's corrected decisions,
    rejected proposals and repeated questions. Save only approved ones.
 4. List decisions in the order made. Add exactly one line, `Scoring failures: N`,
-   with N taken from the output of `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wow_decider.py" failures --since <brief start>`
+   with N taken from the output of `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/wow_decider.py" failures --since <brief start>`
    (it prints only the count). Never open `decider.log` yourself. Say nothing else about scoring.
 5. Append the handover under `## Handover`, 600 words at most, four sections:
    1. Done, with evidence for each Done-when item.

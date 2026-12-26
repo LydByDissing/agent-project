@@ -14,7 +14,7 @@ description: >
 
 # Plan Skill
 
-Read `skills/rules/RULES.md` before starting.
+Read `${CLAUDE_PLUGIN_ROOT}/skills/rules/RULES.md` before starting.
 
 ---
 
@@ -57,7 +57,7 @@ Run all checks. Do not proceed past step 1 if any check fails.
 ### 1a. Sphinx build is clean
 
 ```bash
-cd docs && make html 2>&1 | grep -E "ERROR|WARNING" | head -20
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/docs/scripts/bootstrap_sphinx.py" --repo "$CLAUDE_PROJECT_DIR" --build 2>&1 | grep -E "ERROR|WARNING" | head -20
 ```
 
 If errors: signal sdd to run the docs skill with the errors, do not proceed.
@@ -391,8 +391,10 @@ Every issue MUST carry `feat=FEAT_ID`, `run=RUN_ID`, `req=REQ-XXX` (or
 `req=REQ-XXX,REQ-YYY` for multi-req coder tasks) labels.
 
 ```bash
+# Newer bd versions copy the parent's labels unless told not to. Older ones lack the flag.
+NO_INHERIT=$(bd create --help 2>&1 | grep -o -- '--no-inherit-labels' | head -1)
 # RUN_ID is the input from sdd and equals the epic's run= label. Never generate a new one here.
-BD_CODER=$(bd create "Coder: <component> — <goal>" --silent --no-inherit-labels \
+BD_CODER=$(bd create "Coder: <component> — <goal>" --silent $NO_INHERIT \
   --labels "feat=$FEAT_ID,run=$RUN_ID,req=REQ-XXX,phase=implement,agent=coder" \
   --acceptance "<acceptance criterion>" \
   --body-file - << 'DSL'
@@ -415,7 +417,7 @@ BD_CODER=$(bd create "Coder: <component> — <goal>" --silent --no-inherit-label
 DSL
 )
 
-BD_TESTER=$(bd create "Tester: <component>" --silent --no-inherit-labels \
+BD_TESTER=$(bd create "Tester: <component>" --silent $NO_INHERIT \
   --labels "feat=$FEAT_ID,run=$RUN_ID,req=REQ-XXX,phase=implement,agent=tester" \
   --acceptance "all tests pass" \
   --body-file - << 'DSL'
@@ -431,7 +433,7 @@ DSL
 )
 bd dep add $BD_TESTER $BD_CODER
 
-BD_REVIEWER=$(bd create "Reviewer: $FEAT_ID" --silent --no-inherit-labels \
+BD_REVIEWER=$(bd create "Reviewer: $FEAT_ID" --silent $NO_INHERIT \
   --labels "feat=$FEAT_ID,run=$RUN_ID,phase=implement,agent=reviewer" \
   --acceptance "verdict: approve or request-changes" \
   --body-file - << 'DSL'
@@ -495,7 +497,7 @@ not `skip`, revise it and set `updated` to today when either:
 **5. Render diagrams.** Run from the project root:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/docs/scripts/generate_diagrams.py" --dir "$CLAUDE_PROJECT_DIR/learn"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/docs/scripts/generate_diagrams.py" --dir "$CLAUDE_PROJECT_DIR/learn"
 ```
 
 It renders every `.puml` under `learn/` to an SVG beside its source and exits
