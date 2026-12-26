@@ -783,7 +783,7 @@ def coder():
 def test_coder_flag_test_bites_on_unknown_flag(monkeypatch):
     c = coder()
     c.test_every_used_cli_flag_exists()
-    monkeypatch.setattr(c, "text", lambda: text() + '\npython3 "$GATE" validate --feature X --no-such-flag\n')
+    monkeypatch.setattr(c, "text", lambda: text() + '\nbash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "$GATE" validate --feature X --no-such-flag\n')
     with pytest.raises(AssertionError):
         c.test_every_used_cli_flag_exists()
 
@@ -793,7 +793,7 @@ def test_coder_commit_order_test_bites():
     s = c.step(text(), 11)
     c.chk_commit_order(s)
     with pytest.raises(AssertionError):
-        c.chk_commit_order(s.replace('python3 "$GATE" redact-check', "echo skipped"))
+        c.chk_commit_order(s.replace('bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "$GATE" redact-check', "echo skipped"))
 
 
 def test_coder_every_check_has_a_working_control():

@@ -243,7 +243,7 @@ def chk_commit_order(s: str) -> None:
 def test_checks_before_commit_with_decisions_in_message():
     s = step(text(), 11)
     control(chk_commit_order, s, r"decisions in the\s+message")
-    bad = s.replace("python3 \"$GATE\" append-only --run \"$RUN_ID\"", "")
+    bad = s.replace('bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "$GATE" append-only --run "$RUN_ID"', "")
     with pytest.raises(AssertionError):
         chk_commit_order(bad)
 
@@ -260,13 +260,13 @@ def test_advisory_security_block():
 
 
 def chk_bootstrap(s: str) -> None:
-    need(s, r"gate script unverified \(bootstrap\)", r"absent at the base", r"both\W+gates", r"python -I", r"throwaway worktree")
+    need(s, r"gate script unverified \(bootstrap\)", r"absent at the base", r"both\W+gates", r"`py\.sh` and `-I`", r"throwaway worktree")
 
 
 def test_bootstrap_line():
     s = step(text(), 1)
     control(chk_bootstrap, s, r"gate script unverified \(bootstrap\)")
-    control(chk_bootstrap, s, r"python -I")
+    control(chk_bootstrap, s, r"`py\.sh` and `-I`")
     control(chk_bootstrap, s, r"both\W+gates")
 
 
@@ -295,7 +295,7 @@ def test_reset_path_to_docs():
 def used_flags() -> list[tuple[str, str]]:
     t = text()
     out = []
-    for line in re.findall(r"python3 \"\$GATE\" [^\n]+", t):
+    for line in re.findall(r"scripts/py\.sh\" \"\$GATE\" [^\n]+", t):
         sub = line.split()[2]
         for fl in re.findall(r"(?<!\S)(--[a-z][a-z-]*)", line):
             out.append((sub, fl))

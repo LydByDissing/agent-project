@@ -353,14 +353,14 @@ def task_creates(t: str) -> list[str]:
 def test_plan_every_bd_create_no_inherit_and_flag_reads_rules():
     t = rd("skills", "plan", "SKILL.md")
     assert len(task_creates(t)) >= 3
-    assert all("--no-inherit-labels" in c for c in task_creates(t)), task_creates(t)
+    assert all("$NO_INHERIT" in c for c in task_creates(t)), task_creates(t)
     gate = t[t.index("## Step 4"): t.index("## Step 5 ")]
     assert re.search(r"Protected set.*RULES\.md|RULES\.md.*Protected set", gate, re.S) and "[out]" in gate
 
 
 def test_neg_plan_missing_no_inherit_detected():
-    t = rd("skills", "plan", "SKILL.md").replace('--silent --no-inherit-labels', '--silent', 1)
-    assert not all("--no-inherit-labels" in c for c in task_creates(t))
+    t = rd("skills", "plan", "SKILL.md").replace('--silent $NO_INHERIT', '--silent', 1)
+    assert not all("$NO_INHERIT" in c for c in task_creates(t))
 
 
 # ---- README / plugin ----
