@@ -36,5 +36,25 @@ Budget: 8 hours or 120 steps, whichever comes first
 Approved: 2026-12-26 by operator, sha256=00d9df661b40bb797643be050b6da6a61a886d2852819595dc01454027787c26, answer="approve the brief and spec, start building"
 
 ## Open questions
+- Q1: the live dry run, the bd epic and the security review need the Linux setup (bd here is 0.49.6 and cannot load the issues; `python3` and `fcntl` are missing). Options: (a) run them there before merging, (b) merge first. Recommend (a).
 
 ## Handover
+### Handover 2026-12-26
+Log integrity: ok (decisions.md only grew).
+
+1. Done
+   - One approval and one closing round: contract tests with mutation controls in `tests/test_autonomous_sdd.py`.
+   - Resolver, phase reviewer, verifier; answers labelled as the agent's: same tests.
+   - Main agent reads docs only: stated in sdd, conductor, arch-review and security-review. Rests on instructions.
+   - Risk stays with the operator: negative gate tests for deferral at post, a changed status, a threat added as resolved, and `:supersedes:`.
+   - Version 3.0.0. Docs build passes.
+   - Full suite on Windows at 3cb7850: 1022 passed, 58 failed, 6 test files not importable, 1 skipped, 1 xfailed. 57 of the 58 also fail on untouched main on this machine. The other was a regression, fixed in 67529ba; the security, autonomy and ways-of-working skill tests were rerun after it.
+2. Open questions
+   - Q1 above.
+3. Decisions made for you (least certain first)
+   - decisions.md 2026-12-26-01 (medium): the closing round always asks you to accept the security record.
+   - 2026-12-26-04 (medium): resolver and phase reviewer run on opus.
+   - 02, 03, 05 (high).
+4. Not done
+   - Live dry run. An independent agent walked a sample feature through the text twice instead. It found 15 problems, then 7; all were addressed, but the last 7 fixes were not walked again.
+   - Security design and post reviews, bd epic, and marking the requirements implemented.
