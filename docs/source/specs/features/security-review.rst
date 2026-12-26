@@ -343,7 +343,7 @@ Requirements
 
    **Amended by FEAT-AUTONOMOUS-SDD (3.0.0)**: a threat that is added with a resolved
    status (``noted``, ``accepted`` or ``mitigated``) also needs an operator
-   decision for the run, also when it supersedes an old one. Before, only a change
+   decision, from this run or an earlier one, also when it supersedes an old one. Before, only a change
    of an existing status did.
 
 .. req:: Secrets and exploit detail are never published

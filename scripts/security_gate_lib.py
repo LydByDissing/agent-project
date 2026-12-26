@@ -623,10 +623,10 @@ def append_only_errs(old: dict, new: dict, run: str, since: str) -> list[str]:
         if o["type"] == "threat" and o["opts"].get("status", "") != n["opts"].get("status", "") and not has_op_decision(n, run):
             errs.append(f"threat {nid} status changed {o['opts'].get('status', '')!r} -> {n['opts'].get('status', '')!r} without an operator decision for run {run} {tag}")
     errs += [
-        f"threat {nid} added as {n['opts'].get('status', '')!r} without an operator decision for run {run} {tag}"
+        f"threat {nid} added as {n['opts'].get('status', '')!r} without an operator decision {tag}"
         for nid, n in new["needs"].items()
         if nid not in old["needs"] and n["type"] == "threat" and not is_open(n)
-        and not has_op_decision(n, run)
+        and not any(d.get("decided_by") == "operator" for d in decision_entries(n))
     ]
     now = {review_key(r): r for r in new["reviews"]}
     for r in old["reviews"]:
